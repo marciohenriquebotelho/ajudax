@@ -1,0 +1,7 @@
+# Quebras de linha sempre LF (o script .sh dos testes e o deploy em Linux dependem disso)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.ttf binary

@@ -1,0 +1,100 @@
+-- Fixture compartilhada dos testes pgTAP (incluída com \ir; extensão .psql
+-- para o `supabase test db` não executá-la como teste).
+-- Tudo roda dentro da transação do teste e é desfeito no rollback.
+--
+-- Cenário:
+--   E1 "Minha SH" (prefixo HD): ADM (administrador), AT1 Bruno e AT2 Ana
+--     (atendentes do Suporte), SUP Sara (supervisora do Desenvolvimento).
+--     Clientes CA (SOL1 Carla, SOL2 Davi, GER gerente) e CB (SOL3 Pedro).
+--     Categorias SIMPLES (60/600 min) e MELHORIA (240/4200 min), setor Suporte.
+--     Política padrão em tempo corrido (testes determinísticos); feriado 12/10/2026.
+--   E2 "Outra SH": OUT (administrador).
+
+create extension if not exists pgtap with schema extensions;
+set search_path to extensions, atendimento, administracao, public;
+
+create schema testes;
+grant usage on schema testes to authenticated, service_role;
+create table testes.usuarios (k text primary key, v uuid);
+create table testes.ids (k text primary key, v bigint);
+grant all on testes.usuarios, testes.ids to authenticated, service_role;
+
+create function testes.uid(text) returns uuid language sql stable as $$ select v from testes.usuarios where k = $1 $$;
+create function testes.idv(text) returns bigint language sql stable as $$ select v from testes.ids where k = $1 $$;
+-- Simula o usuário logado (auth.uid() lê request.jwt.claim.sub)
+create function testes.como(text) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', testes.uid($1)::text, true),
+         set_config('request.jwt.claims', json_build_object('sub', testes.uid($1), 'role', 'authenticated')::text, true);
+$$;
+grant execute on all functions in schema testes to authenticated, service_role;
+
+insert into testes.usuarios
+select k, gen_random_uuid() from unnest(array['SA','ADM','AT1','AT2','SUP','SOL1','SOL2','GER','SOL3','OUT']) k;
+insert into auth.users (id, email, aud, role)
+select v, lower(k) || '@teste.ajudax', 'authenticated', 'authenticated' from testes.usuarios;
+insert into administracao.super_admins values (testes.uid('SA'));
+
+set local role authenticated;
+select testes.como('SA');
+insert into testes.ids select 'E1', administracao.criar_empresa('Minha SH', 'teste-minha-sh', 'HD');
+insert into testes.ids select 'E2', administracao.criar_empresa('Outra SH', 'teste-outra-sh', 'OT');
+reset role;
+
+-- Cadastro de usuários é feito pelo servidor com a service role
+insert into administracao.usuarios_internos (user_id, empresa_id, nome, email, perfil) values
+ (testes.uid('ADM'), testes.idv('E1'), 'Admin', 'adm@teste.ajudax', 'administrador'),
+ (testes.uid('AT1'), testes.idv('E1'), 'Bruno', 'at1@teste.ajudax', 'atendente'),
+ (testes.uid('AT2'), testes.idv('E1'), 'Ana',   'at2@teste.ajudax', 'atendente'),
+ (testes.uid('SUP'), testes.idv('E1'), 'Sara',  'sup@teste.ajudax', 'supervisor'),
+ (testes.uid('OUT'), testes.idv('E2'), 'Outro', 'out@teste.ajudax', 'administrador');
+insert into testes.ids select t.k, u.id from testes.usuarios t join administracao.usuarios_internos u on u.user_id = t.v;
+
+set local role authenticated;
+select testes.como('ADM');
+with x as (insert into administracao.setores (empresa_id, nome) values (testes.idv('E1'), 'Suporte') returning id)
+  insert into testes.ids select 'SUPORTE', id from x;
+with x as (insert into administracao.setores (empresa_id, nome) values (testes.idv('E1'), 'Desenvolvimento') returning id)
+  insert into testes.ids select 'DEV', id from x;
+insert into administracao.usuario_setores values
+  (testes.idv('E1'), testes.idv('AT1'), testes.idv('SUPORTE')),
+  (testes.idv('E1'), testes.idv('AT2'), testes.idv('SUPORTE')),
+  (testes.idv('E1'), testes.idv('SUP'), testes.idv('DEV'));
+with x as (insert into administracao.produtos (empresa_id, nome) values (testes.idv('E1'), 'Sistema Clínica') returning id)
+  insert into testes.ids select 'PROD', id from x;
+with x as (insert into atendimento.categorias (empresa_id, nome, setor_id) values (testes.idv('E1'), 'Chamado simples', testes.idv('SUPORTE')) returning id)
+  insert into testes.ids select 'SIMPLES', id from x;
+with x as (insert into atendimento.categorias (empresa_id, nome, setor_id) values (testes.idv('E1'), 'Melhoria complexa', testes.idv('SUPORTE')) returning id)
+  insert into testes.ids select 'MELHORIA', id from x;
+update atendimento.politicas_sla set base_tempo = 'corrido' where empresa_id = testes.idv('E1') and padrao;
+insert into atendimento.prazos_sla select testes.idv('E1'), id, testes.idv('SIMPLES'), 60, 600
+  from atendimento.politicas_sla where empresa_id = testes.idv('E1') and padrao;
+insert into atendimento.prazos_sla select testes.idv('E1'), id, testes.idv('MELHORIA'), 240, 4200
+  from atendimento.politicas_sla where empresa_id = testes.idv('E1') and padrao;
+with x as (insert into administracao.clientes (empresa_id, nome) values (testes.idv('E1'), 'Clínica A') returning id)
+  insert into testes.ids select 'CA', id from x;
+with x as (insert into administracao.clientes (empresa_id, nome) values (testes.idv('E1'), 'Prefeitura B') returning id)
+  insert into testes.ids select 'CB', id from x;
+insert into administracao.cliente_produtos (empresa_id, cliente_id, produto_id) values
+  (testes.idv('E1'), testes.idv('CA'), testes.idv('PROD')),
+  (testes.idv('E1'), testes.idv('CB'), testes.idv('PROD'));
+insert into administracao.feriados (empresa_id, data, descricao) values (testes.idv('E1'), '2026-10-12', 'Nossa Senhora Aparecida');
+reset role;
+
+insert into administracao.solicitantes (user_id, empresa_id, cliente_id, nome, email, gerente) values
+ (testes.uid('SOL1'), testes.idv('E1'), testes.idv('CA'), 'Carla',     'sol1@teste.ajudax', false),
+ (testes.uid('SOL2'), testes.idv('E1'), testes.idv('CA'), 'Davi',      'sol2@teste.ajudax', false),
+ (testes.uid('GER'),  testes.idv('E1'), testes.idv('CA'), 'Gerente A', 'ger@teste.ajudax',  true),
+ (testes.uid('SOL3'), testes.idv('E1'), testes.idv('CB'), 'Pedro',     'sol3@teste.ajudax', false);
+insert into testes.ids select t.k, s.id from testes.usuarios t join administracao.solicitantes s on s.user_id = t.v;
+
+-- Abre um chamado como o solicitante informado e guarda o id com a chave dada
+create function testes.abrir(chave text, quem text, categoria text default 'SIMPLES') returns bigint
+language plpgsql as $$
+declare v_id bigint;
+begin
+  perform testes.como(quem);
+  v_id := (atendimento.abrir_chamado(testes.idv('PROD'), testes.idv(categoria), 'Chamado ' || chave, 'Descrição de ' || chave)).id;
+  insert into testes.ids values (chave, v_id);
+  return v_id;
+end $$;
+grant execute on function testes.abrir(text, text, text) to authenticated;

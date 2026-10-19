@@ -1,0 +1,28 @@
+# dependências
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# ambiente
+.env
+.env*.local
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+
+# sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+*.log
+
+# Next.js gera durante o dev/build
+.vercel
