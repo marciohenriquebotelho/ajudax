@@ -10,7 +10,7 @@ select testes.abrir('C1', 'SOL1');
 select testes.como('AT1');
 select throws_ok(
   format('insert into atendimento.setor_status_padrao (empresa_id, setor_id, status_id) values (%s, %s, (select id from atendimento.status where empresa_id = %s and comportamento = %L))',
-         testes.idv('E1'), testes.idv('DEV'), testes.idv('E1'), 'aguardando_terceiro'),
+         testes.idv('E1'), testes.idv('DEV'), testes.idv('E1'), 'aguardando_solicitante'),
   '42501', null, 'atendente não configura o status padrão do setor'
 );
 select testes.como('ADM');
@@ -22,11 +22,11 @@ select throws_ok(
 );
 insert into atendimento.setor_status_padrao (empresa_id, setor_id, status_id)
   values (testes.idv('E1'), testes.idv('DEV'),
-          (select id from atendimento.status where empresa_id = testes.idv('E1') and comportamento = 'aguardando_terceiro'));
+          (select id from atendimento.status where empresa_id = testes.idv('E1') and comportamento = 'aguardando_solicitante'));
 
 -- Transferir para o setor com padrão aplica o status
 select atendimento.transferir_setor(testes.idv('C1'), testes.idv('DEV'), 'Precisa de desenvolvimento');
-select is((select comportamento from atendimento.chamados where id = testes.idv('C1')), 'aguardando_terceiro',
+select is((select comportamento from atendimento.chamados where id = testes.idv('C1')), 'aguardando_solicitante',
   'ao entrar no setor, o chamado recebe o status padrão dele');
 select ok(exists(select 1 from atendimento.chamado_eventos
                  where chamado_id = testes.idv('C1') and tipo = 'status_alterado'
@@ -35,7 +35,7 @@ select ok(exists(select 1 from atendimento.chamado_eventos
 
 -- Setor sem padrão mantém o status
 select atendimento.transferir_setor(testes.idv('C1'), testes.idv('SUPORTE'), 'Voltou para o suporte');
-select is((select comportamento from atendimento.chamados where id = testes.idv('C1')), 'aguardando_terceiro',
+select is((select comportamento from atendimento.chamados where id = testes.idv('C1')), 'aguardando_solicitante',
   'setor sem status padrão não muda o status');
 
 -- Chamado concluído não muda de status ao ser transferido

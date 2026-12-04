@@ -12,7 +12,6 @@ export const COMPORTAMENTOS = [
   "novo",
   "em_andamento",
   "aguardando_solicitante",
-  "aguardando_terceiro",
   "concluido",
   "cancelado",
 ] as const

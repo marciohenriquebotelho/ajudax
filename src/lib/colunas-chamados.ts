@@ -94,4 +94,4 @@ export function montarValor({ negar, valores }: ValorFiltro): string | undefined
 }
 
 /** Comportamentos que "Em aberto" representa (todos menos concluído e cancelado). */
-export const COMPORTAMENTOS_ABERTOS = ["novo", "em_andamento", "aguardando_solicitante", "aguardando_terceiro"]
+export const COMPORTAMENTOS_ABERTOS = ["novo", "em_andamento", "aguardando_solicitante"]
