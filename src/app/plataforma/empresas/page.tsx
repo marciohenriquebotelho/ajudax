@@ -1,10 +1,12 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
-import { Building2, TriangleAlert } from "lucide-react"
+import Link from "next/link"
+import { Building2, TriangleAlert, Users } from "lucide-react"
 
 import { CabecalhoPagina } from "@/components/cabecalho-pagina"
 import { EstadoVazio } from "@/components/estado-vazio"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -15,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { criarClienteServidor } from "@/lib/supabase/server"
+import { BotaoAcessarEmpresa } from "../botao-acessar"
 import { ConvidarAdministrador, EditarEmpresa, NovaEmpresa } from "./dialogos"
 
 export const metadata: Metadata = { title: "Empresas" }
@@ -82,7 +85,9 @@ async function ListaEmpresas() {
           {empresas.map((e) => (
             <TableRow key={e.id}>
               <TableCell>
-                <p className="font-semibold">{e.nome}</p>
+                <Link href={`/plataforma/empresas/${e.slug}`} className="font-semibold hover:underline">
+                  {e.nome}
+                </Link>
                 <p className="text-xs text-muted-foreground">{e.slug}</p>
               </TableCell>
               <TableCell className="font-mono text-xs">{e.prefixo_protocolo}</TableCell>
@@ -107,6 +112,15 @@ async function ListaEmpresas() {
                   {e.administradores === 0 && (
                     <ConvidarAdministrador empresa={{ id: e.id, nome: e.nome }} />
                   )}
+                  {e.ativo && e.administradores > 0 && (
+                    <BotaoAcessarEmpresa empresa={{ id: e.id, nome: e.nome }} />
+                  )}
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link href={`/plataforma/empresas/${e.slug}`}>
+                      <Users />
+                      Usuários
+                    </Link>
+                  </Button>
                   <EditarEmpresa
                     empresa={{
                       id: e.id,

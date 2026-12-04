@@ -486,6 +486,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      atualizar_usuario_plataforma: {
+        Args: {
+          p_ativo: boolean
+          p_nome: string
+          p_perfil: string
+          p_setores: number[]
+          p_usuario: number
+        }
+        Returns: undefined
+      }
       criar_empresa: {
         Args: { p_nome: string; p_prefixo?: string; p_slug: string }
         Returns: number
@@ -519,10 +529,33 @@ export type Database = {
           usuario_id: number
         }[]
       }
+      setores_empresa_plataforma: {
+        Args: { p_empresa: number }
+        Returns: {
+          ativo: boolean
+          id: number
+          nome: string
+          setor_pai_id: number
+        }[]
+      }
       situacao_convites: {
         Args: never
         Returns: {
           convite_pendente: boolean
+          user_id: string
+        }[]
+      }
+      usuarios_empresa_plataforma: {
+        Args: { p_empresa: number }
+        Returns: {
+          ativo: boolean
+          convite_pendente: boolean
+          email: string
+          id: number
+          nome: string
+          perfil: string
+          setores: number[]
+          ultimo_acesso_em: string
           user_id: string
         }[]
       }

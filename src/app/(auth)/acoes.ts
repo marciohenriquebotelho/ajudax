@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
+import { apagarAcessoSuporte } from "@/lib/acesso-suporte"
 import { sessaoVeioDeLink } from "@/lib/sessao"
 import { criarClienteAdmin } from "@/lib/supabase/admin"
 import { criarClienteServidor } from "@/lib/supabase/server"
@@ -56,6 +57,7 @@ export async function entrar(dados: { email: string; senha: string }, proximo?: 
 export async function sair() {
   const supabase = await criarClienteServidor()
   await supabase.auth.signOut()
+  await apagarAcessoSuporte()
   redirect("/login")
 }
 

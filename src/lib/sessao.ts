@@ -3,6 +3,7 @@ import "server-only"
 import { cache } from "react"
 import { redirect } from "next/navigation"
 
+import { lerAcessoSuporte } from "@/lib/acesso-suporte"
 import { ehPerfil, type Perfil, type TipoSessao } from "@/lib/dominios"
 import { criarClienteServidor } from "@/lib/supabase/server"
 
@@ -105,6 +106,8 @@ export async function sessaoVeioDeLink(): Promise<boolean> {
   const { data } = await supabase.auth.getClaims()
   const amr = data?.claims?.amr
   if (!amr?.length) return false
+  // Acesso de suporte também nasce de link mágico, mas não troca a senha do administrador
+  if (await lerAcessoSuporte(data?.claims?.sub)) return false
 
   const agora = Date.now() / 1000
   return amr.some((entrada) =>
