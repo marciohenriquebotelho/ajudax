@@ -26,3 +26,6 @@ Thumbs.db
 
 # Next.js gera durante o dev/build
 .vercel
+
+# Credenciais locais (nunca versionar)
+senhas.txt
