@@ -16,5 +16,6 @@ export function schemas(supabase: Cliente) {
   return {
     adm: supabase.schema("administracao"),
     atd: supabase.schema("atendimento"),
+    frt: supabase.schema("frotas"),
   }
 }

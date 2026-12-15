@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Building2,
+  Car,
   LayoutDashboard,
   Settings,
   Ticket,
@@ -21,6 +22,7 @@ const TODOS: Perfil[] = ["atendente", "supervisor", "administrador"]
 export const NAVEGACAO: ItemNavegacao[] = [
   { href: "/app", rotulo: "Painel Operacional", icone: LayoutDashboard, perfis: TODOS },
   { href: "/app/chamados", rotulo: "Chamados", icone: Ticket, perfis: TODOS },
+  { href: "/app/frota", rotulo: "Frota", icone: Car, perfis: TODOS },
   { href: "/app/admin/clientes", rotulo: "Clientes", icone: Building2, perfis: ["administrador"] },
   { href: "/app/relatorios", rotulo: "Relatórios", icone: BarChart3, perfis: ["supervisor", "administrador"] },
   { href: "/app/admin", rotulo: "Configurações", icone: Settings, perfis: ["administrador"] },

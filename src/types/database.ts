@@ -1717,6 +1717,302 @@ export type Database = {
       [_ in never]: never
     }
   }
+  frotas: {
+    Tables: {
+      anexos: {
+        Row: {
+          caminho: string
+          criado_em: string
+          empresa_id: number
+          enviado_por: string | null
+          id: number
+          nome_arquivo: string
+          tamanho_bytes: number
+          tipo_mime: string | null
+          veiculo_id: number | null
+          vistoria_id: number | null
+        }
+        Insert: {
+          caminho: string
+          criado_em?: string
+          empresa_id: number
+          enviado_por?: string | null
+          id?: never
+          nome_arquivo: string
+          tamanho_bytes: number
+          tipo_mime?: string | null
+          veiculo_id?: number | null
+          vistoria_id?: number | null
+        }
+        Update: {
+          caminho?: string
+          criado_em?: string
+          empresa_id?: number
+          enviado_por?: string | null
+          id?: never
+          nome_arquivo?: string
+          tamanho_bytes?: number
+          tipo_mime?: string | null
+          veiculo_id?: number | null
+          vistoria_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "anexos_empresa_id_veiculo_id_fkey"
+            columns: ["empresa_id", "veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["empresa_id", "id"]
+          },
+          {
+            foreignKeyName: "anexos_vistoria_id_fkey"
+            columns: ["vistoria_id"]
+            isOneToOne: false
+            referencedRelation: "vistorias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      itens_vistoria: {
+        Row: {
+          codigo: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          codigo: string
+          nome: string
+          ordem: number
+        }
+        Update: {
+          codigo?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
+      situacoes_item: {
+        Row: {
+          codigo: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          codigo: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          codigo?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
+      tipos_vistoria: {
+        Row: {
+          codigo: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          codigo: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          codigo?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
+      veiculos: {
+        Row: {
+          ano: number | null
+          ativo: boolean
+          cor: string | null
+          criado_em: string
+          empresa_id: number
+          id: number
+          marca: string | null
+          modelo: string
+          placa: string
+          proprio: boolean
+          renavam: string | null
+        }
+        Insert: {
+          ano?: number | null
+          ativo?: boolean
+          cor?: string | null
+          criado_em?: string
+          empresa_id: number
+          id?: never
+          marca?: string | null
+          modelo: string
+          placa: string
+          proprio?: boolean
+          renavam?: string | null
+        }
+        Update: {
+          ano?: number | null
+          ativo?: boolean
+          cor?: string | null
+          criado_em?: string
+          empresa_id?: number
+          id?: never
+          marca?: string | null
+          modelo?: string
+          placa?: string
+          proprio?: boolean
+          renavam?: string | null
+        }
+        Relationships: []
+      }
+      vistoria_avaliacoes: {
+        Row: {
+          item_codigo: string
+          observacao: string | null
+          situacao: string
+          vistoria_id: number
+        }
+        Insert: {
+          item_codigo: string
+          observacao?: string | null
+          situacao: string
+          vistoria_id: number
+        }
+        Update: {
+          item_codigo?: string
+          observacao?: string | null
+          situacao?: string
+          vistoria_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vistoria_avaliacoes_item_codigo_fkey"
+            columns: ["item_codigo"]
+            isOneToOne: false
+            referencedRelation: "itens_vistoria"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "vistoria_avaliacoes_situacao_fkey"
+            columns: ["situacao"]
+            isOneToOne: false
+            referencedRelation: "situacoes_item"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "vistoria_avaliacoes_vistoria_id_fkey"
+            columns: ["vistoria_id"]
+            isOneToOne: false
+            referencedRelation: "vistorias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vistorias: {
+        Row: {
+          analise_em: string | null
+          apto_proxima: boolean | null
+          chamado_id: number | null
+          combustivel_adequado: boolean | null
+          criado_em: string
+          devolvido_em: string | null
+          documento_regular: boolean | null
+          empresa_id: number
+          gestor_id: number | null
+          id: number
+          motorista_id: number | null
+          municipio_visitado: string | null
+          obs_entrega: string | null
+          obs_retirada: string | null
+          ocupacao: string | null
+          odometro_final: number | null
+          odometro_inicial: number | null
+          retirada_em: string | null
+          situacao_condizente: boolean | null
+          tipo: string
+          veiculo_id: number
+        }
+        Insert: {
+          analise_em?: string | null
+          apto_proxima?: boolean | null
+          chamado_id?: number | null
+          combustivel_adequado?: boolean | null
+          criado_em?: string
+          devolvido_em?: string | null
+          documento_regular?: boolean | null
+          empresa_id: number
+          gestor_id?: number | null
+          id?: never
+          motorista_id?: number | null
+          municipio_visitado?: string | null
+          obs_entrega?: string | null
+          obs_retirada?: string | null
+          ocupacao?: string | null
+          odometro_final?: number | null
+          odometro_inicial?: number | null
+          retirada_em?: string | null
+          situacao_condizente?: boolean | null
+          tipo?: string
+          veiculo_id: number
+        }
+        Update: {
+          analise_em?: string | null
+          apto_proxima?: boolean | null
+          chamado_id?: number | null
+          combustivel_adequado?: boolean | null
+          criado_em?: string
+          devolvido_em?: string | null
+          documento_regular?: boolean | null
+          empresa_id?: number
+          gestor_id?: number | null
+          id?: never
+          motorista_id?: number | null
+          municipio_visitado?: string | null
+          obs_entrega?: string | null
+          obs_retirada?: string | null
+          ocupacao?: string | null
+          odometro_final?: number | null
+          odometro_inicial?: number | null
+          retirada_em?: string | null
+          situacao_condizente?: boolean | null
+          tipo?: string
+          veiculo_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vistorias_empresa_id_veiculo_id_fkey"
+            columns: ["empresa_id", "veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["empresa_id", "id"]
+          },
+          {
+            foreignKeyName: "vistorias_tipo_fkey"
+            columns: ["tipo"]
+            isOneToOne: false
+            referencedRelation: "tipos_vistoria"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
 }
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
@@ -1841,6 +2137,9 @@ export const Constants = {
     Enums: {},
   },
   atendimento: {
+    Enums: {},
+  },
+  frotas: {
     Enums: {},
   },
 } as const

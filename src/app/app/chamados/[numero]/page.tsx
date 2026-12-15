@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-import { ArrowLeft, Layers, Link2, Star } from "lucide-react"
+import { ArrowLeft, Car, Layers, Link2, Star } from "lucide-react"
 
 import { Conversa, type MensagemConversa } from "@/components/chamados/conversa"
 import { FormResposta } from "@/components/chamados/form-resposta"
@@ -58,7 +58,7 @@ const mapa = <K,>(l: { id: K; nome: string }[] | null | undefined) => new Map((l
 async function Conteudo({ params }: { params: PageProps<"/app/chamados/[numero]">["params"] }) {
   const { numero: numeroParam } = await params
   const numero = decodeURIComponent(numeroParam).toUpperCase()
-  const { sessao, adm, atd } = await contextoInterno()
+  const { sessao, adm, atd, frt } = await contextoInterno()
   const fuso = await obterFuso()
 
   const { data: c, error } = await atd
@@ -88,6 +88,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/chamados/[numero]"
     rotulos,
     relacionado,
     corresponsaveis,
+    vistoriasFrota,
   ] = await Promise.all([
     atd
       .from("mensagens")
@@ -115,6 +116,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/chamados/[numero]"
       ? atd.from("chamados").select("numero").eq("id", c.chamado_relacionado_id).maybeSingle()
       : Promise.resolve({ data: null }),
     atd.from("chamado_responsaveis").select("usuario_id").eq("chamado_id", c.id).order("adicionado_em"),
+    frt.from("vistorias").select("id, retirada_em, veiculos(placa)").eq("chamado_id", c.id).order("retirada_em"),
   ])
 
   const listaEquipe = equipe.data ?? []
@@ -343,6 +345,27 @@ async function Conteudo({ params }: { params: PageProps<"/app/chamados/[numero]"
             )}
           </CardContent>
         </Card>
+
+        {(vistoriasFrota.data ?? []).length > 0 && (
+          <Card className="gap-3">
+            <CardHeader>
+              <CardTitle className="text-sm tracking-wide uppercase">Frota</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="grid gap-2 text-sm">
+                {(vistoriasFrota.data ?? []).map((v) => (
+                  <li key={v.id}>
+                    <Link href={`/app/frota/vistorias/${v.id}`} className="flex items-center gap-2 text-primary hover:underline">
+                      <Car className="size-4 shrink-0" />
+                      <span className="font-semibold">{v.veiculos?.placa ?? "Veículo"}</span>
+                      <span className="text-muted-foreground">{formatarDataHora(v.retirada_em, fuso)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
 
         <Card className="gap-3">
           <CardHeader>

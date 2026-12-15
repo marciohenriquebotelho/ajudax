@@ -36,10 +36,10 @@ function gerarId() {
 }
 
 /**
- * Envia arquivos para o bucket privado `anexos` em
+ * Envia arquivos para um bucket privado (padrão `anexos`) em
  * {empresa_id}/{auth.uid()}/{uuid}-{nome} assim que são escolhidos.
  */
-export function useAnexos(empresaId: number) {
+export function useAnexos(empresaId: number, bucket = "anexos") {
   const [itens, setItens] = React.useState<Item[]>([])
 
   const enviarArquivo = React.useCallback(
@@ -57,7 +57,7 @@ export function useAnexos(empresaId: number) {
       try {
         const caminho = `${empresaId}/${userId}/${chave}-${nomeArquivoSeguro(arquivo.name)}`
         const { error } = await supabase.storage
-          .from("anexos")
+          .from(bucket)
           .upload(caminho, arquivo, { contentType: arquivo.type || undefined, upsert: false })
         if (error) throw error
         const anexo = { caminho, nome: arquivo.name, tamanho: arquivo.size, tipo: arquivo.type || "application/octet-stream" }
@@ -68,7 +68,7 @@ export function useAnexos(empresaId: number) {
         setItens((l) => l.filter((i) => i.chave !== chave))
       }
     },
-    [empresaId]
+    [empresaId, bucket]
   )
 
   const adicionar = React.useCallback(
@@ -100,7 +100,15 @@ export function useAnexos(empresaId: number) {
   return { itens, anexos, enviando, adicionar, remover, limpar }
 }
 
-export function SeletorAnexos({ controle }: { controle: ReturnType<typeof useAnexos> }) {
+export function SeletorAnexos({
+  controle,
+  rotulo = "Anexar arquivos",
+  aceitar,
+}: {
+  controle: ReturnType<typeof useAnexos>
+  rotulo?: string
+  aceitar?: string
+}) {
   const entrada = React.useRef<HTMLInputElement>(null)
   return (
     <div className="grid gap-2">
@@ -109,6 +117,7 @@ export function SeletorAnexos({ controle }: { controle: ReturnType<typeof useAne
           ref={entrada}
           type="file"
           multiple
+          accept={aceitar}
           className="sr-only"
           tabIndex={-1}
           onChange={(e) => {
@@ -118,7 +127,7 @@ export function SeletorAnexos({ controle }: { controle: ReturnType<typeof useAne
         />
         <Button type="button" variant="outline" size="sm" onClick={() => entrada.current?.click()}>
           <Paperclip />
-          Anexar arquivos
+          {rotulo}
         </Button>
         <span className="ml-2 text-xs text-muted-foreground">Até 10 MB por arquivo.</span>
       </div>
