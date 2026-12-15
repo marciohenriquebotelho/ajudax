@@ -9,6 +9,7 @@ import { z } from "zod"
 import { NENHUM } from "@/components/admin/opcoes"
 import { Campo } from "@/components/campo"
 import { SeletorAnexos, useAnexos } from "@/components/chamados/anexos-upload"
+import { BotaoIAjudax } from "@/components/chamados/botao-iajudax"
 import { avisar, BotaoSalvar, CampoAreaTexto, CampoSelect, type Opcao } from "@/components/formulario"
 import { Card, CardContent } from "@/components/ui/card"
 import { abrirEmNomeDoCliente } from "../acoes"
@@ -194,6 +195,10 @@ export function FormAberturaInterna({
             placeholder="Registre o que o cliente relatou."
             erro={erros.descricao?.message}
             {...form.register("descricao")}
+          />
+          <BotaoIAjudax
+            obterTexto={() => form.getValues("descricao")}
+            aoPadronizar={(t) => form.setValue("descricao", t, { shouldValidate: true })}
           />
           <SeletorAnexos controle={anexos} />
           <div className="flex justify-end">
