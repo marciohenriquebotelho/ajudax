@@ -186,9 +186,9 @@ function CardVeiculo({
         </div>
       </div>
 
-      <FormVeiculo veiculo={v} empresaId={empresaId} aberto={abrirEditar} aoMudar={setAbrirEditar} />
-      <FormManutencao veiculoId={v.id} aberto={abrirManut} aoMudar={setAbrirManut} />
-      <FormMulta veiculoId={v.id} motoristas={motoristas} aberto={abrirMulta} aoMudar={setAbrirMulta} />
+      {abrirEditar && <FormVeiculo veiculo={v} empresaId={empresaId} aberto={abrirEditar} aoMudar={setAbrirEditar} />}
+      {abrirManut && <FormManutencao veiculoId={v.id} aberto={abrirManut} aoMudar={setAbrirManut} />}
+      {abrirMulta && <FormMulta veiculoId={v.id} motoristas={motoristas} aberto={abrirMulta} aoMudar={setAbrirMulta} />}
     </div>
   )
 }

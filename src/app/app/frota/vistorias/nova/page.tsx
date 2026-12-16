@@ -53,7 +53,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
     if (existente) redirect(`/app/frota/vistorias/${existente.id}`)
   }
 
-  const voltarPara = escolhido ? `/app/frota/veiculos/${encodeURIComponent(escolhido.placa)}` : "/app/frota/vistorias"
+  const voltarPara = "/app/frota"
   const opcoesUsuario = usuarios.filter((u) => u.ativo).map((u) => ({ valor: String(u.id), rotulo: u.nome }))
 
   const cabecalho = (titulo: string) => (
@@ -63,7 +63,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
         className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        {escolhido ? escolhido.placa : "Vistorias"}
+        Frota
       </Link>
       <CabecalhoPagina titulo={titulo} />
     </>

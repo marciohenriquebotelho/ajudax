@@ -30,7 +30,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
   if (!vistoria || vistoria.tipo !== "viagem") notFound()
 
   const placa = vistoria.veiculos?.placa ?? ""
-  const voltarPara = placa ? `/app/frota/veiculos/${encodeURIComponent(placa)}` : "/app/frota/vistorias"
+  const voltarPara = "/app/frota"
 
   return (
     <>
@@ -39,7 +39,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
         className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        {placa || "Vistorias"}
+        Frota
       </Link>
       <CabecalhoPagina titulo={`Devolução · ${placa}`} />
       <FormDevolucao

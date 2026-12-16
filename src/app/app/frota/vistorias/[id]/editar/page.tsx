@@ -48,7 +48,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
 
   const tipo = vistoria.tipo === "inicial" ? "inicial" : "viagem"
   const placa = vistoria.veiculos?.placa ?? ""
-  const voltarPara = `/app/frota/vistorias/${vistoria.id}`
+  const voltarPara = "/app/frota"
   const naFicha = [vistoria.motorista_id, vistoria.gestor_id]
   const opcoesUsuario = usuarios
     .filter((u) => u.ativo || naFicha.includes(u.id))
@@ -61,7 +61,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
         className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        Vistoria
+        Frota
       </Link>
       <CabecalhoPagina
         titulo={`Editar ${tipo === "inicial" ? "trâmite inicial" : "retirada"} · ${placa}`}

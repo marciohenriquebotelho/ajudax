@@ -36,6 +36,22 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
   if (!vistoria || vistoria.tipo !== "viagem") notFound()
 
   const nomeItem = new Map(itens.map((i) => [i.codigo, i.nome]))
+
+  // Comparativo retirada × devolução para o gestor.
+  const avalFase = (fase: string) =>
+    new Map(
+      vistoria.vistoria_avaliacoes
+        .filter((a) => a.fase === fase)
+        .map((a) => [a.item_codigo, { situacao: a.situacao, observacao: a.observacao }])
+    )
+  const retMap = avalFase("retirada")
+  const devMap = avalFase("devolucao")
+  const comparativo = itens.map((i) => ({
+    item: i.nome,
+    retirada: retMap.get(i.codigo) ?? null,
+    devolucao: devMap.get(i.codigo) ?? null,
+  }))
+
   const alteradas = vistoria.anexos.filter((a) => a.item_codigo)
   const assinadas = await assinarFotos(supabase, alteradas)
   const fotosAlteradas = assinadas.map((f, i) => ({
@@ -46,7 +62,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
   }))
 
   const placa = vistoria.veiculos?.placa ?? ""
-  const voltarPara = placa ? `/app/frota/veiculos/${encodeURIComponent(placa)}` : "/app/frota/vistorias"
+  const voltarPara = "/app/frota"
   const opcoesUsuario = usuarios
     .filter((u) => u.ativo || u.id === vistoria.gestor_id)
     .map((u) => ({ valor: String(u.id), rotulo: u.nome }))
@@ -59,7 +75,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
         className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        {placa || "Vistorias"}
+        Frota
       </Link>
       <CabecalhoPagina titulo={`Conferência · ${placa}`} />
       <FormConferencia
@@ -67,6 +83,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
         usuarios={opcoesUsuario}
         devolucaoTexto={devolucaoTexto}
         fotosAlteradas={fotosAlteradas}
+        comparativo={comparativo}
         voltarPara={voltarPara}
         valores={{
           gestorId: String(vistoria.gestor_id ?? sessao.usuarioId ?? ""),

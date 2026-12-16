@@ -7,12 +7,16 @@ import { Controller, useForm } from "react-hook-form"
 
 import { Campo } from "@/components/campo"
 import { avisar, BotaoSalvar, CampoSelect, CampoSwitch } from "@/components/formulario"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { salvarConferencia } from "../acoes"
 
 type Opcao = { valor: string; rotulo: string }
 export type FotoAlterada = { id: number; nome: string; item: string; url: string | null }
+type AvalItem = { situacao: string; observacao: string | null } | null
+export type Comparativo = { item: string; retirada: AvalItem; devolucao: AvalItem }[]
 
 export type ValoresConferencia = {
   gestorId: string
@@ -28,6 +32,7 @@ export function FormConferencia({
   valores,
   devolucaoTexto,
   fotosAlteradas,
+  comparativo,
   voltarPara,
 }: {
   vistoriaId: number
@@ -35,6 +40,7 @@ export function FormConferencia({
   valores: ValoresConferencia
   devolucaoTexto: string
   fotosAlteradas: FotoAlterada[]
+  comparativo: Comparativo
   voltarPara: string
 }) {
   const router = useRouter()
@@ -109,6 +115,36 @@ export function FormConferencia({
         </CardContent>
       </Card>
 
+      <Card className="gap-3">
+        <CardHeader>
+          <CardTitle className="text-sm tracking-wide uppercase">Retirada × Devolução</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Item</TableHead>
+                <TableHead>Retirada</TableHead>
+                <TableHead>Devolução</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {comparativo.map((c) => (
+                <TableRow key={c.item}>
+                  <TableCell className="font-medium">{c.item}</TableCell>
+                  <TableCell>
+                    <SeloAval aval={c.retirada} />
+                  </TableCell>
+                  <TableCell>
+                    <SeloAval aval={c.devolucao} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
       {fotosAlteradas.length > 0 && (
         <Card className="gap-3">
           <CardHeader>
@@ -141,5 +177,24 @@ export function FormConferencia({
         <BotaoSalvar pendente={pendente}>Registrar conferência</BotaoSalvar>
       </div>
     </form>
+  )
+}
+
+function SeloAval({ aval }: { aval: AvalItem }) {
+  if (!aval) return <span className="text-muted-foreground">—</span>
+  if (aval.situacao === "alterado") {
+    return (
+      <div className="grid gap-0.5">
+        <Badge variant="perigo" className="w-fit">
+          Alterado
+        </Badge>
+        {aval.observacao && <span className="text-xs text-muted-foreground">{aval.observacao}</span>}
+      </div>
+    )
+  }
+  return (
+    <Badge variant="sucesso" className="w-fit">
+      Regular
+    </Badge>
   )
 }

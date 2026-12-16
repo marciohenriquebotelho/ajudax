@@ -89,7 +89,7 @@ export function FormRetirada({
       })
       if (!avisar(r) || !r.dados) return
       anexos.limpar()
-      router.push(`/app/frota/vistorias/${r.dados.id}`)
+      router.push(voltarPara)
     })
   })
 

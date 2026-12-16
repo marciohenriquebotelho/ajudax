@@ -71,8 +71,8 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
   const { data: vistorias } = await frt
     .from("vistorias")
     .select(
-      "id, tipo, retirada_em, analise_em, criado_em, municipio_visitado, motorista_id, gestor_id, odometro_inicial, odometro_final, " +
-        "vistoria_avaliacoes(situacao), anexos(id, caminho, nome_arquivo)"
+      "id, tipo, retirada_em, devolvido_em, analise_em, criado_em, motorista_id, gestor_id, odometro_inicial, odometro_final, " +
+        "vistoria_avaliacoes(situacao, fase), anexos(id, caminho, nome_arquivo)"
     )
     .eq("veiculo_id", veiculo.id)
     .order("retirada_em", { ascending: false, nullsFirst: false })
@@ -81,14 +81,14 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
     id: number
     tipo: string
     retirada_em: string | null
+    devolvido_em: string | null
     analise_em: string | null
     criado_em: string
-    municipio_visitado: string | null
     motorista_id: number | null
     gestor_id: number | null
     odometro_inicial: number | null
     odometro_final: number | null
-    vistoria_avaliacoes: { situacao: string }[]
+    vistoria_avaliacoes: { situacao: string; fase: string }[]
     anexos: { id: number; caminho: string; nome_arquivo: string }[]
   }[]
   const inicial = lista.find((v) => v.tipo === "inicial")
@@ -131,8 +131,10 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
   const motoristas = (internos.data ?? []).map((p) => ({ valor: String(p.id), rotulo: p.nome }))
   const nomeInterno = new Map((internos.data ?? []).map((p) => [p.id, p.nome]))
 
-  const alterados = (v: { vistoria_avaliacoes: { situacao: string }[] }) =>
-    v.vistoria_avaliacoes.filter((a) => a.situacao === "alterado").length
+  const alterados = (v: { vistoria_avaliacoes: { situacao: string; fase: string }[] }, fase: string) =>
+    v.vistoria_avaliacoes.filter((a) => a.situacao === "alterado" && a.fase === fase).length
+  const temFase = (v: { vistoria_avaliacoes: { fase: string }[] }, fase: string) =>
+    v.vistoria_avaliacoes.some((a) => a.fase === fase)
   const novaVistoria = `/app/frota/vistorias/nova?veiculo=${encodeURIComponent(veiculo.placa)}`
 
   return (
@@ -224,8 +226,8 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
                   <Item rotulo="Responsável">{inicial.gestor_id ? (nome.get(inicial.gestor_id) ?? "—") : "—"}</Item>
                   <Item rotulo="Odômetro">{formatarKm(inicial.odometro_inicial)}</Item>
                   <Item rotulo="Checklist">
-                    {alterados(inicial) ? (
-                      <Badge variant="perigo">{alterados(inicial)} alterado(s)</Badge>
+                    {alterados(inicial, "retirada") ? (
+                      <Badge variant="perigo">{alterados(inicial, "retirada")} alterado(s)</Badge>
                     ) : (
                       <Badge variant="sucesso">Regular</Badge>
                     )}
@@ -260,10 +262,11 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
               <TableHeader>
                 <TableRow>
                   <TableHead>Retirada</TableHead>
+                  <TableHead>Devolução</TableHead>
                   <TableHead>Motorista</TableHead>
-                  <TableHead>Município</TableHead>
                   <TableHead>Percorrido</TableHead>
-                  <TableHead>Checklist</TableHead>
+                  <TableHead>Check. retirada</TableHead>
+                  <TableHead>Check. devolução</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -274,16 +277,27 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
                         {formatarDataHora(v.retirada_em, fuso)}
                       </Link>
                     </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {v.devolvido_em ? formatarDataHora(v.devolvido_em, fuso) : "—"}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {v.motorista_id ? (nome.get(v.motorista_id) ?? "—") : "—"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{v.municipio_visitado ?? "—"}</TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">
                       {formatarKm(kmRodados(v.odometro_inicial, v.odometro_final))}
                     </TableCell>
                     <TableCell>
-                      {alterados(v) ? (
-                        <Badge variant="perigo">{alterados(v)} alterado(s)</Badge>
+                      {alterados(v, "retirada") ? (
+                        <Badge variant="perigo">{alterados(v, "retirada")} alterado(s)</Badge>
+                      ) : (
+                        <Badge variant="sucesso">Regular</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {!temFase(v, "devolucao") ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : alterados(v, "devolucao") ? (
+                        <Badge variant="perigo">{alterados(v, "devolucao")} alterado(s)</Badge>
                       ) : (
                         <Badge variant="sucesso">Regular</Badge>
                       )}

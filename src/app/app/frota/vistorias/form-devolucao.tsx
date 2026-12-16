@@ -70,7 +70,7 @@ export function FormDevolucao({
         novasFotos: fotosItens,
       })
       if (!avisar(r) || !r.dados) return
-      router.push(`/app/frota/vistorias/${r.dados.id}`)
+      router.push(voltarPara)
     })
   })
 
