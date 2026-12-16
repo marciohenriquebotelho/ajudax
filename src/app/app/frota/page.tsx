@@ -10,6 +10,7 @@ import { CarregandoTabela, ErroCarregar, MolduraTabela } from "@/components/tabe
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { contextoInterno } from "@/lib/contexto"
+import { rotuloStatusVeiculo, varianteStatusVeiculo } from "@/lib/frota"
 import { AbasFrota } from "./abas"
 import { excluirVeiculo } from "./acoes"
 import { FormVeiculo } from "./dialogos"
@@ -32,7 +33,9 @@ async function ConteudoFrota() {
   const { frt } = await contextoInterno()
   const veiculos = await frt
     .from("veiculos")
-    .select("id, placa, modelo, marca, ano, cor, renavam, proprio, ativo, vistorias(tipo)")
+    .select(
+      "id, placa, modelo, marca, ano, cor, renavam, proprio, ativo, tipo, chassi, km_atual, valor_custo, rastreador_url, observacoes, status, vistorias(tipo)"
+    )
     .order("ativo", { ascending: false })
     .order("placa")
 
@@ -83,8 +86,9 @@ async function ConteudoFrota() {
                   )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{v.proprio ? viagens : "—"}</TableCell>
-                <TableCell>
-                  {v.ativo ? <Badge variant="sucesso">Ativo</Badge> : <Badge variant="neutra">Inativo</Badge>}
+                <TableCell className="space-x-1 whitespace-nowrap">
+                  <Badge variant={varianteStatusVeiculo(v.status)}>{rotuloStatusVeiculo(v.status)}</Badge>
+                  {!v.ativo && <Badge variant="neutra">Inativo</Badge>}
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
                   <FormVeiculo veiculo={v} />

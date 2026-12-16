@@ -27,6 +27,13 @@ const esquemaVeiculo = z.object({
   renavam: z.string().trim().max(20, "Use até 20 caracteres.").transform((v) => v || null),
   proprio: z.boolean(),
   ativo: z.boolean(),
+  tipo: z.enum(["carro", "moto", "outro"]).nullable(),
+  chassi: z.string().trim().max(30, "Use até 30 caracteres.").transform((v) => v || null),
+  km_atual: z.number().int().min(0, "Km inválido.").nullable(),
+  valor_custo: z.number().min(0, "Valor inválido.").nullable(),
+  rastreador_url: z.string().trim().max(500, "URL muito longa.").transform((v) => v || null),
+  observacoes: z.string().trim().max(2000, "Use até 2000 caracteres.").transform((v) => v || null),
+  status: z.enum(["disponivel", "em_uso", "aguardando_conferencia", "manutencao", "sinistro", "inativo"]),
 })
 
 export async function salvarVeiculo(
@@ -282,4 +289,87 @@ export async function excluirVistoria(id: number): Promise<ResultadoAcao> {
   if (fotos?.length) await supabase.storage.from(BUCKET_FROTA).remove(fotos.map((f) => f.caminho))
   refresh()
   return { ok: "Vistoria excluída." }
+}
+
+// ---------------------------------------------------------------------
+// Manutenções
+// ---------------------------------------------------------------------
+
+const esquemaManutencao = z.object({
+  id: z.number().int().positive().optional(),
+  veiculoId: z.number().int().positive("Veículo inválido."),
+  tipo: z.enum(["preventiva", "corretiva", "revisao", "troca_oleo", "pneus", "outro"]),
+  descricao: z.string().trim().min(1, "Descreva a manutenção.").max(500, "Use até 500 caracteres."),
+  data: z.string().min(1, "Informe a data."),
+  km: z.number().int().min(0, "Km inválido.").nullable(),
+  valor: z.number().min(0, "Valor inválido.").nullable(),
+  fornecedor: z.string().trim().max(120, "Use até 120 caracteres.").transform((v) => v || null),
+  obs: z.string().trim().max(2000, "Use até 2000 caracteres.").transform((v) => v || null),
+})
+
+export async function salvarManutencao(
+  dados: z.input<typeof esquemaManutencao>
+): Promise<ResultadoAcao> {
+  const { sessao, frt } = await contextoInterno()
+  const valido = esquemaManutencao.safeParse(dados)
+  if (!valido.success) return { erro: primeiroErro(valido.error) }
+  const { id, veiculoId, ...campos } = valido.data
+  const linha = { ...campos, veiculo_id: veiculoId }
+
+  const { error } = id
+    ? await frt.from("manutencoes").update(linha).eq("id", id)
+    : await frt.from("manutencoes").insert({ ...linha, empresa_id: sessao.empresaId })
+  if (error) return { erro: mensagemErro(error) }
+  refresh()
+  return { ok: id ? "Manutenção atualizada." : "Manutenção registrada." }
+}
+
+export async function excluirManutencao(id: number): Promise<ResultadoAcao> {
+  const { frt } = await contextoInterno()
+  const { error, count } = await frt.from("manutencoes").delete({ count: "exact" }).eq("id", id)
+  if (error) return { erro: mensagemErro(error) }
+  if (!count) return { erro: "Registro não encontrado." }
+  refresh()
+  return { ok: "Manutenção excluída." }
+}
+
+// ---------------------------------------------------------------------
+// Multas
+// ---------------------------------------------------------------------
+
+const esquemaMulta = z.object({
+  id: z.number().int().positive().optional(),
+  veiculoId: z.number().int().positive("Veículo inválido."),
+  motorista_id: z.number().int().positive().nullable(),
+  descricao: z.string().trim().min(1, "Descreva a multa.").max(500, "Use até 500 caracteres."),
+  data_infracao: z.string().transform((v) => v || null),
+  valor: z.number().min(0, "Valor inválido.").nullable(),
+  pontos: z.number().int().min(0).max(7, "Pontos de 0 a 7.").nullable(),
+  situacao: z.enum(["pendente", "paga", "em_recurso", "cancelada"]),
+  vencimento: z.string().transform((v) => v || null),
+  obs: z.string().trim().max(2000, "Use até 2000 caracteres.").transform((v) => v || null),
+})
+
+export async function salvarMulta(dados: z.input<typeof esquemaMulta>): Promise<ResultadoAcao> {
+  const { sessao, frt } = await contextoInterno()
+  const valido = esquemaMulta.safeParse(dados)
+  if (!valido.success) return { erro: primeiroErro(valido.error) }
+  const { id, veiculoId, ...campos } = valido.data
+  const linha = { ...campos, veiculo_id: veiculoId }
+
+  const { error } = id
+    ? await frt.from("multas").update(linha).eq("id", id)
+    : await frt.from("multas").insert({ ...linha, empresa_id: sessao.empresaId })
+  if (error) return { erro: mensagemErro(error) }
+  refresh()
+  return { ok: id ? "Multa atualizada." : "Multa registrada." }
+}
+
+export async function excluirMulta(id: number): Promise<ResultadoAcao> {
+  const { frt } = await contextoInterno()
+  const { error, count } = await frt.from("multas").delete({ count: "exact" }).eq("id", id)
+  if (error) return { erro: mensagemErro(error) }
+  if (!count) return { erro: "Registro não encontrado." }
+  refresh()
+  return { ok: "Multa excluída." }
 }

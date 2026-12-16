@@ -2,8 +2,9 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-import { ArrowLeft, ClipboardCheck, Plus } from "lucide-react"
+import { ArrowLeft, ClipboardCheck, Plus, ReceiptText, Wrench } from "lucide-react"
 
+import { BotaoExcluir } from "@/components/admin/botao-excluir"
 import { CabecalhoPagina } from "@/components/cabecalho-pagina"
 import { EstadoVazio } from "@/components/estado-vazio"
 import { CarregandoTabela, MolduraTabela } from "@/components/tabela-estados"
@@ -12,9 +13,22 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { contextoInterno, obterFuso } from "@/lib/contexto"
-import { formatarKm, kmRodados } from "@/lib/frota"
+import {
+  formatarData,
+  formatarKm,
+  formatarMoeda,
+  kmRodados,
+  rotuloSituacaoMulta,
+  rotuloStatusVeiculo,
+  rotuloTipoManutencao,
+  rotuloTipoVeiculo,
+  varianteSituacaoMulta,
+  varianteStatusVeiculo,
+} from "@/lib/frota"
 import { formatarDataHora } from "@/lib/sla"
+import { excluirManutencao, excluirMulta } from "../../acoes"
 import { FormVeiculo } from "../../dialogos"
+import { FormManutencao, FormMulta } from "../../registros"
 import { assinarFotos } from "../../vistorias/dados"
 
 export async function generateMetadata({ params }: PageProps<"/app/frota/veiculos/[placa]">): Promise<Metadata> {
@@ -46,7 +60,9 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
 
   const { data: veiculo, error } = await frt
     .from("veiculos")
-    .select("id, placa, modelo, marca, ano, cor, renavam, proprio, ativo")
+    .select(
+      "id, placa, modelo, marca, ano, cor, renavam, proprio, ativo, tipo, chassi, km_atual, valor_custo, rastreador_url, observacoes, status"
+    )
     .eq("placa", placa)
     .maybeSingle()
   if (error) throw new Error(error.message)
@@ -84,6 +100,27 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
     assinarFotos(supabase, inicial?.anexos ?? []),
   ])
   const nome = new Map((pessoas.data ?? []).map((p) => [p.id, p.nome]))
+
+  const [manutencoes, multas, internos] = await Promise.all([
+    frt
+      .from("manutencoes")
+      .select("id, tipo, descricao, data, km, valor, fornecedor, obs")
+      .eq("veiculo_id", veiculo.id)
+      .order("data", { ascending: false })
+      .order("id", { ascending: false }),
+    frt
+      .from("multas")
+      .select("id, descricao, data_infracao, valor, pontos, situacao, vencimento, motorista_id, obs")
+      .eq("veiculo_id", veiculo.id)
+      .order("data_infracao", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: false }),
+    adm.from("usuarios_internos").select("id, nome").order("nome"),
+  ])
+  const listaManutencoes = manutencoes.data ?? []
+  const listaMultas = multas.data ?? []
+  const motoristas = (internos.data ?? []).map((p) => ({ valor: String(p.id), rotulo: p.nome }))
+  const nomeInterno = new Map((internos.data ?? []).map((p) => [p.id, p.nome]))
+
   const alterados = (v: { vistoria_avaliacoes: { situacao: string }[] }) =>
     v.vistoria_avaliacoes.filter((a) => a.situacao === "alterado").length
   const novaVistoria = `/app/frota/vistorias/nova?veiculo=${encodeURIComponent(veiculo.placa)}`
@@ -95,6 +132,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
         descricao={[veiculo.modelo, veiculo.marca, veiculo.cor, veiculo.ano].filter(Boolean).join(" · ")}
         selo={
           <>
+            <Badge variant={varianteStatusVeiculo(veiculo.status)}>{rotuloStatusVeiculo(veiculo.status)}</Badge>
             <Badge variant="outline">{veiculo.proprio ? "Próprio" : "Alugado"}</Badge>
             {veiculo.ativo ? <Badge variant="sucesso">Ativo</Badge> : <Badge variant="neutra">Inativo</Badge>}
           </>
@@ -113,6 +151,33 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
           </>
         }
       />
+
+      <Card className="gap-3">
+        <CardHeader>
+          <CardTitle className="text-sm tracking-wide uppercase">Dados do veículo</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          <dl className="grid gap-4 text-sm sm:grid-cols-4">
+            <Item rotulo="Tipo">{rotuloTipoVeiculo(veiculo.tipo)}</Item>
+            <Item rotulo="Km atual">{formatarKm(veiculo.km_atual)}</Item>
+            <Item rotulo="Valor">{formatarMoeda(veiculo.valor_custo)}</Item>
+            <Item rotulo="Chassi">{veiculo.chassi ?? "—"}</Item>
+          </dl>
+          {veiculo.rastreador_url && (
+            <a
+              href={veiculo.rastreador_url}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              Abrir rastreador
+            </a>
+          )}
+          {veiculo.observacoes && (
+            <p className="text-sm whitespace-pre-line text-muted-foreground">{veiculo.observacoes}</p>
+          )}
+        </CardContent>
+      </Card>
 
       {veiculo.proprio && (
         <Card className="gap-3">
@@ -211,6 +276,94 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
         ) : (
           <EstadoVazio icone={ClipboardCheck} titulo="Nenhuma vistoria de viagem" />
         ))}
+
+      <section className="grid gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Manutenções</h2>
+          <FormManutencao veiculoId={veiculo.id} />
+        </div>
+        {listaManutencoes.length ? (
+          <MolduraTabela>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Data</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Descrição</TableHead>
+                  <TableHead>Km</TableHead>
+                  <TableHead>Valor</TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Ações</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {listaManutencoes.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell className="whitespace-nowrap">{formatarData(m.data)}</TableCell>
+                    <TableCell className="text-muted-foreground">{rotuloTipoManutencao(m.tipo)}</TableCell>
+                    <TableCell className="max-w-sm truncate">{m.descricao}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatarKm(m.km)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatarMoeda(m.valor)}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <FormManutencao veiculoId={veiculo.id} manutencao={m} />
+                      <BotaoExcluir nome={`manutenção de ${formatarData(m.data)}`} oQue="a manutenção" acao={excluirManutencao.bind(null, m.id)} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </MolduraTabela>
+        ) : (
+          <EstadoVazio icone={Wrench} titulo="Nenhuma manutenção registrada" />
+        )}
+      </section>
+
+      <section className="grid gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Multas</h2>
+          <FormMulta veiculoId={veiculo.id} motoristas={motoristas} />
+        </div>
+        {listaMultas.length ? (
+          <MolduraTabela>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Infração</TableHead>
+                  <TableHead>Descrição</TableHead>
+                  <TableHead>Motorista</TableHead>
+                  <TableHead>Valor</TableHead>
+                  <TableHead>Situação</TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Ações</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {listaMultas.map((f) => (
+                  <TableRow key={f.id}>
+                    <TableCell className="whitespace-nowrap">{formatarData(f.data_infracao)}</TableCell>
+                    <TableCell className="max-w-xs truncate">{f.descricao}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {f.motorista_id ? (nomeInterno.get(f.motorista_id) ?? "—") : "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatarMoeda(f.valor)}</TableCell>
+                    <TableCell>
+                      <Badge variant={varianteSituacaoMulta(f.situacao)}>{rotuloSituacaoMulta(f.situacao)}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <FormMulta veiculoId={veiculo.id} motoristas={motoristas} multa={f} />
+                      <BotaoExcluir nome={`multa de ${formatarData(f.data_infracao)}`} oQue="a multa" acao={excluirMulta.bind(null, f.id)} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </MolduraTabela>
+        ) : (
+          <EstadoVazio icone={ReceiptText} titulo="Nenhuma multa registrada" />
+        )}
+      </section>
     </>
   )
 }

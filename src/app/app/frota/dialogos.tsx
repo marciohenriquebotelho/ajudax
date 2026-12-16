@@ -8,9 +8,10 @@ import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { Campo } from "@/components/campo"
-import { avisar, BotaoSalvar, CampoSwitch, Modal } from "@/components/formulario"
+import { avisar, BotaoSalvar, CampoAreaTexto, CampoSelect, CampoSwitch, Modal } from "@/components/formulario"
 import { Button } from "@/components/ui/button"
 import { DialogFooter } from "@/components/ui/dialog"
+import { OPCOES_STATUS_VEICULO, OPCOES_TIPO_VEICULO } from "@/lib/frota"
 import { salvarVeiculo } from "./acoes"
 
 const esquema = z.object({
@@ -22,6 +23,13 @@ const esquema = z.object({
   renavam: z.string(),
   proprio: z.boolean(),
   ativo: z.boolean(),
+  tipo: z.string(),
+  chassi: z.string(),
+  km_atual: z.string().regex(/^\d*$/, "Use só números."),
+  valor_custo: z.string(),
+  rastreador_url: z.string(),
+  observacoes: z.string(),
+  status: z.string(),
 })
 type Dados = z.infer<typeof esquema>
 
@@ -35,6 +43,13 @@ export type Veiculo = {
   renavam: string | null
   proprio: boolean
   ativo: boolean
+  tipo: string | null
+  chassi: string | null
+  km_atual: number | null
+  valor_custo: number | null
+  rastreador_url: string | null
+  observacoes: string | null
+  status: string
 }
 
 export function FormVeiculo({ veiculo, rotulo }: { veiculo?: Veiculo; rotulo?: string }) {
@@ -53,12 +68,27 @@ export function FormVeiculo({ veiculo, rotulo }: { veiculo?: Veiculo; rotulo?: s
       renavam: veiculo?.renavam ?? "",
       proprio: veiculo?.proprio ?? true,
       ativo: veiculo?.ativo ?? true,
+      tipo: veiculo?.tipo ?? "",
+      chassi: veiculo?.chassi ?? "",
+      km_atual: veiculo?.km_atual?.toString() ?? "",
+      valor_custo: veiculo?.valor_custo != null ? String(veiculo.valor_custo).replace(".", ",") : "",
+      rastreador_url: veiculo?.rastreador_url ?? "",
+      observacoes: veiculo?.observacoes ?? "",
+      status: veiculo?.status ?? "disponivel",
     },
   })
 
-  const enviar = form.handleSubmit(({ ano, ...dados }) =>
+  const enviar = form.handleSubmit(({ ano, km_atual, valor_custo, tipo, status, ...dados }) =>
     iniciar(async () => {
-      const r = await salvarVeiculo({ id: veiculo?.id, ...dados, ano: ano.trim() ? Number(ano) : null })
+      const r = await salvarVeiculo({
+        id: veiculo?.id,
+        ...dados,
+        status: status as "disponivel" | "em_uso" | "aguardando_conferencia" | "manutencao" | "sinistro" | "inativo",
+        tipo: tipo ? (tipo as "carro" | "moto" | "outro") : null,
+        ano: ano.trim() ? Number(ano) : null,
+        km_atual: km_atual.trim() ? Number(km_atual) : null,
+        valor_custo: valor_custo.trim() ? Number(valor_custo.replace(/\./g, "").replace(",", ".")) : null,
+      })
       if (!avisar(r)) return
       setAberto(false)
       if (veiculo) {
@@ -99,7 +129,32 @@ export function FormVeiculo({ veiculo, rotulo }: { veiculo?: Veiculo; rotulo?: s
           <Campo rotulo="Ano" inputMode="numeric" placeholder="2024" erro={form.formState.errors.ano?.message} {...form.register("ano")} />
           <Campo rotulo="Cor" placeholder="Branco" {...form.register("cor")} />
           <Campo rotulo="Renavam" inputMode="numeric" {...form.register("renavam")} />
+          <Campo rotulo="Chassi" {...form.register("chassi")} />
+          <Controller
+            control={form.control}
+            name="tipo"
+            render={({ field }) => (
+              <CampoSelect rotulo="Tipo" valor={field.value} aoMudar={field.onChange} opcoes={OPCOES_TIPO_VEICULO} placeholder="—" />
+            )}
+          />
+          <Campo rotulo="Km atual" inputMode="numeric" placeholder="49471" erro={form.formState.errors.km_atual?.message} {...form.register("km_atual")} />
+          <Campo rotulo="Valor (R$)" inputMode="decimal" placeholder="35000" {...form.register("valor_custo")} />
+          <Controller
+            control={form.control}
+            name="status"
+            render={({ field }) => (
+              <CampoSelect
+                rotulo="Status"
+                valor={field.value}
+                aoMudar={field.onChange}
+                opcoes={OPCOES_STATUS_VEICULO}
+                ajuda="Em uso e aguardando conferência são definidos pelas vistorias."
+              />
+            )}
+          />
+          <Campo rotulo="Link do rastreador" placeholder="https://" {...form.register("rastreador_url")} />
         </div>
+        <CampoAreaTexto rotulo="Observações" rows={3} {...form.register("observacoes")} />
         <Controller
           control={form.control}
           name="proprio"
