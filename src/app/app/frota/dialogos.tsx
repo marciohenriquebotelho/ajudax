@@ -7,11 +7,12 @@ import { Pencil, Plus } from "lucide-react"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
+import { SeletorAnexos, useAnexos } from "@/components/chamados/anexos-upload"
 import { Campo } from "@/components/campo"
 import { avisar, BotaoSalvar, CampoAreaTexto, CampoSelect, CampoSwitch, Modal } from "@/components/formulario"
 import { Button } from "@/components/ui/button"
 import { DialogFooter } from "@/components/ui/dialog"
-import { OPCOES_STATUS_VEICULO, OPCOES_TIPO_VEICULO } from "@/lib/frota"
+import { BUCKET_FROTA, OPCOES_STATUS_VEICULO, OPCOES_TIPO_VEICULO } from "@/lib/frota"
 import { salvarVeiculo } from "./acoes"
 
 const esquema = z.object({
@@ -50,16 +51,19 @@ export type Veiculo = {
   rastreador_url: string | null
   observacoes: string | null
   status: string
+  foto_caminho: string | null
 }
 
 export function FormVeiculo({
   veiculo,
   rotulo,
+  empresaId,
   aberto: abertoExterno,
   aoMudar,
 }: {
   veiculo?: Veiculo
   rotulo?: string
+  empresaId: number
   aberto?: boolean
   aoMudar?: (v: boolean) => void
 }) {
@@ -68,6 +72,7 @@ export function FormVeiculo({
   const aberto = controlado ? !!abertoExterno : abertoInterno
   const setAberto = controlado ? aoMudar! : setAbertoInterno
   const [pendente, iniciar] = useTransition()
+  const foto = useAnexos(empresaId, BUCKET_FROTA)
   const router = useRouter()
   const caminho = usePathname()
   const form = useForm<Dados>({
@@ -101,8 +106,10 @@ export function FormVeiculo({
         ano: ano.trim() ? Number(ano) : null,
         km_atual: km_atual.trim() ? Number(km_atual) : null,
         valor_custo: valor_custo.trim() ? Number(valor_custo.replace(/\./g, "").replace(",", ".")) : null,
+        foto_caminho: foto.anexos[0]?.caminho ?? veiculo?.foto_caminho ?? null,
       })
       if (!avisar(r)) return
+      foto.limpar()
       setAberto(false)
       if (veiculo) {
         // Placa alterada muda a URL da ficha do veículo
@@ -119,6 +126,7 @@ export function FormVeiculo({
     <Modal
       aberto={aberto}
       aoMudar={setAberto}
+      className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       titulo={veiculo ? "Editar veículo" : "Novo veículo"}
       gatilho={
         controlado ? undefined : veiculo ? (
@@ -168,6 +176,12 @@ export function FormVeiculo({
           <Campo rotulo="Link do rastreador" placeholder="https://" {...form.register("rastreador_url")} />
         </div>
         <CampoAreaTexto rotulo="Observações" rows={3} {...form.register("observacoes")} />
+        <div className="grid gap-1.5">
+          <SeletorAnexos controle={foto} rotulo="Foto do veículo" aceitar="image/*" />
+          {veiculo?.foto_caminho && !foto.anexos.length && (
+            <p className="text-xs text-muted-foreground">Já existe uma foto cadastrada. Enviar uma nova substitui a atual.</p>
+          )}
+        </div>
         <Controller
           control={form.control}
           name="proprio"
@@ -181,7 +195,7 @@ export function FormVeiculo({
           render={({ field }) => <CampoSwitch rotulo="Ativo" valor={field.value} aoMudar={field.onChange} />}
         />
         <DialogFooter>
-          <BotaoSalvar pendente={pendente} />
+          <BotaoSalvar pendente={pendente} disabled={pendente || foto.enviando} />
         </DialogFooter>
       </form>
     </Modal>

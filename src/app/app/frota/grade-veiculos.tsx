@@ -50,9 +50,11 @@ const FILTROS_STATUS = [
 export function GradeVeiculos({
   veiculos,
   motoristas,
+  empresaId,
 }: {
   veiculos: VeiculoGrade[]
   motoristas: Opcao[]
+  empresaId: number
 }) {
   const [busca, setBusca] = useState("")
   const [tipo, setTipo] = useState("todos")
@@ -85,7 +87,7 @@ export function GradeVeiculos({
               className="w-full pl-9 sm:w-64"
             />
           </div>
-          <FormVeiculo />
+          <FormVeiculo empresaId={empresaId} />
         </div>
       </div>
 
@@ -97,7 +99,7 @@ export function GradeVeiculos({
       {filtrados.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtrados.map((v) => (
-            <CardVeiculo key={v.id} veiculo={v} motoristas={motoristas} />
+            <CardVeiculo key={v.id} veiculo={v} motoristas={motoristas} empresaId={empresaId} />
           ))}
         </div>
       ) : (
@@ -144,7 +146,15 @@ function Filtro({
   )
 }
 
-function CardVeiculo({ veiculo: v, motoristas }: { veiculo: VeiculoGrade; motoristas: Opcao[] }) {
+function CardVeiculo({
+  veiculo: v,
+  motoristas,
+  empresaId,
+}: {
+  veiculo: VeiculoGrade
+  motoristas: Opcao[]
+  empresaId: number
+}) {
   const [abrirEditar, setAbrirEditar] = useState(false)
   const [abrirManut, setAbrirManut] = useState(false)
   const [abrirMulta, setAbrirMulta] = useState(false)
@@ -217,7 +227,7 @@ function CardVeiculo({ veiculo: v, motoristas }: { veiculo: VeiculoGrade; motori
         </div>
       </div>
 
-      <FormVeiculo veiculo={v} aberto={abrirEditar} aoMudar={setAbrirEditar} />
+      <FormVeiculo veiculo={v} empresaId={empresaId} aberto={abrirEditar} aoMudar={setAbrirEditar} />
       <FormManutencao veiculoId={v.id} aberto={abrirManut} aoMudar={setAbrirManut} />
       <FormMulta veiculoId={v.id} motoristas={motoristas} aberto={abrirMulta} aoMudar={setAbrirMulta} />
     </div>

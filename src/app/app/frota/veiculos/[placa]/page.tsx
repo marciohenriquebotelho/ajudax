@@ -55,13 +55,13 @@ export default function DetalheVeiculo({ params }: PageProps<"/app/frota/veiculo
 
 async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[placa]">["params"] }) {
   const placa = decodeURIComponent((await params).placa).toUpperCase()
-  const { supabase, adm, frt } = await contextoInterno()
+  const { sessao, supabase, adm, frt } = await contextoInterno()
   const fuso = await obterFuso()
 
   const { data: veiculo, error } = await frt
     .from("veiculos")
     .select(
-      "id, placa, modelo, marca, ano, cor, renavam, proprio, ativo, tipo, chassi, km_atual, valor_custo, rastreador_url, observacoes, status"
+      "id, placa, modelo, marca, ano, cor, renavam, proprio, ativo, tipo, chassi, km_atual, valor_custo, rastreador_url, observacoes, status, foto_caminho"
     )
     .eq("placa", placa)
     .maybeSingle()
@@ -139,7 +139,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
         }
         acoes={
           <>
-            <FormVeiculo veiculo={veiculo} rotulo="Editar" />
+            <FormVeiculo veiculo={veiculo} rotulo="Editar" empresaId={sessao.empresaId} />
             {veiculo.proprio && veiculo.ativo && (
               <Button asChild>
                 <Link href={novaVistoria}>

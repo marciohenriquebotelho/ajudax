@@ -34,6 +34,7 @@ const esquemaVeiculo = z.object({
   rastreador_url: z.string().trim().max(500, "URL muito longa.").transform((v) => v || null),
   observacoes: z.string().trim().max(2000, "Use até 2000 caracteres.").transform((v) => v || null),
   status: z.enum(["disponivel", "em_uso", "aguardando_conferencia", "manutencao", "sinistro", "inativo"]),
+  foto_caminho: z.string().nullable(),
 })
 
 export async function salvarVeiculo(

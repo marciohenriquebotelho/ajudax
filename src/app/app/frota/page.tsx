@@ -25,7 +25,7 @@ export default function Frota() {
 }
 
 async function ConteudoFrota() {
-  const { supabase, adm, frt } = await contextoInterno()
+  const { sessao, supabase, adm, frt } = await contextoInterno()
   const [veiculos, internos] = await Promise.all([
     frt
       .from("veiculos")
@@ -51,12 +51,12 @@ async function ConteudoFrota() {
 
   const motoristas = (internos.data ?? []).map((p) => ({ valor: String(p.id), rotulo: p.nome }))
 
-  const lista: VeiculoGrade[] = veiculos.data.map(({ vistorias, foto_caminho, ...v }) => ({
+  const lista: VeiculoGrade[] = veiculos.data.map(({ vistorias, ...v }) => ({
     ...v,
-    foto: foto_caminho ? urlPorCaminho.get(foto_caminho) ?? null : null,
+    foto: v.foto_caminho ? urlPorCaminho.get(v.foto_caminho) ?? null : null,
     temInicial: vistorias.some((x) => x.tipo === "inicial"),
     viagens: vistorias.filter((x) => x.tipo === "viagem").length,
   }))
 
-  return <GradeVeiculos veiculos={lista} motoristas={motoristas} />
+  return <GradeVeiculos veiculos={lista} motoristas={motoristas} empresaId={sessao.empresaId} />
 }
