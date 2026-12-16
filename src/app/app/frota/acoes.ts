@@ -373,19 +373,209 @@ export async function excluirMulta(id: number): Promise<ResultadoAcao> {
 }
 
 // ---------------------------------------------------------------------
-// Conferência (devolução) — tela separada
+// Vistoria de viagem em 3 etapas: Retirada → Devolução → Conferência
 // ---------------------------------------------------------------------
+
+type Ctx = Awaited<ReturnType<typeof contextoInterno>>
+
+const esquemaFotoChk = z.object({
+  caminho: z.string().min(1),
+  nome: z.string().min(1).max(255),
+  tamanho: z.number().int().positive().max(LIMITE_ANEXO_BYTES, "Foto acima de 10 MB."),
+  tipo: z.string(),
+  item: z.string().nullable().optional(),
+})
+const esquemaAvaliacaoChk = z.object({
+  item: z.string(),
+  situacao: z.enum(["regular", "alterado"]),
+  observacao: z.string(),
+})
+
+/** Regrava o checklist (uma fase) e as fotos daquela fase. Erro → mensagem. */
+async function gravarChecklistFase(
+  ctx: Ctx,
+  vistoriaId: number,
+  fase: "retirada" | "devolucao",
+  avaliacoes: z.infer<typeof esquemaAvaliacaoChk>[],
+  novasFotos: z.infer<typeof esquemaFotoChk>[]
+): Promise<string | null> {
+  const { sessao, supabase, frt } = ctx
+
+  const { error: eDel } = await frt
+    .from("vistoria_avaliacoes")
+    .delete()
+    .eq("vistoria_id", vistoriaId)
+    .eq("fase", fase)
+  if (eDel) return mensagemErro(eDel, "Não foi possível salvar o checklist.")
+
+  if (avaliacoes.length) {
+    const { error } = await frt.from("vistoria_avaliacoes").insert(
+      avaliacoes.map((a) => ({
+        vistoria_id: vistoriaId,
+        item_codigo: a.item,
+        situacao: a.situacao,
+        observacao: a.situacao === "alterado" ? a.observacao.trim() || null : null,
+        fase,
+      }))
+    )
+    if (error) return mensagemErro(error, "Não foi possível salvar o checklist.")
+  }
+
+  if (novasFotos.length) {
+    const { data: claims } = await supabase.auth.getClaims()
+    const { error } = await frt.from("anexos").insert(
+      novasFotos.map((f) => ({
+        empresa_id: sessao.empresaId,
+        vistoria_id: vistoriaId,
+        veiculo_id: null,
+        caminho: f.caminho,
+        nome_arquivo: f.nome,
+        tamanho_bytes: f.tamanho,
+        tipo_mime: f.tipo || null,
+        item_codigo: f.item ?? null,
+        fase,
+        enviado_por: claims?.claims?.sub ?? null,
+      }))
+    )
+    if (error) return mensagemErro(error, "Não foi possível salvar as fotos.")
+  }
+  return null
+}
+
+// --- Retirada -------------------------------------------------------
+
+const esquemaRetirada = z
+  .object({
+    id: z.number().int().positive().optional(),
+    veiculoId: z.number().int().positive("Escolha o veículo."),
+    chamadoNumero: z.string(),
+    chamadoOculto: z.boolean().optional(),
+    retiradaEm: z.string().min(1, "Informe a data da retirada."),
+    odometroInicial: z.number().int().min(0, "Odômetro inválido.").nullable(),
+    motoristaId: z.number().int().positive().nullable(),
+    obsRetirada: z.string(),
+    avaliacoes: z.array(esquemaAvaliacaoChk),
+    novasFotos: z.array(esquemaFotoChk).max(50),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.motoristaId) ctx.addIssue({ code: "custom", message: "Escolha o motorista." })
+    if (v.odometroInicial == null) ctx.addIssue({ code: "custom", message: "Informe o odômetro inicial." })
+    if (v.avaliacoes.some((a) => a.situacao === "alterado" && !a.observacao.trim())) {
+      ctx.addIssue({ code: "custom", message: "Descreva cada item marcado como Alterado." })
+    }
+  })
+
+export async function salvarRetirada(
+  dados: z.input<typeof esquemaRetirada>
+): Promise<ResultadoAcao<{ id: number }>> {
+  const ctx = await contextoInterno()
+  const { sessao, supabase, frt, atd } = ctx
+  const fuso = await obterFuso()
+  const valido = esquemaRetirada.safeParse(dados)
+  if (!valido.success) return { erro: primeiroErro(valido.error) }
+  const v = valido.data
+
+  let chamadoId: number | null = null
+  const numero = v.chamadoNumero.toUpperCase().replace(/\s/g, "")
+  if (numero) {
+    const { data: chamado } = await atd
+      .from("chamados")
+      .select("id")
+      .eq("empresa_id", sessao.empresaId)
+      .eq("numero", numero)
+      .maybeSingle()
+    if (!chamado) return { erro: `Chamado ${numero} não encontrado (ou sem acesso).` }
+    chamadoId = chamado.id
+  }
+  const manterChamado = Boolean(v.id && v.chamadoOculto && !numero)
+
+  const campos = {
+    veiculo_id: v.veiculoId,
+    motorista_id: v.motoristaId,
+    retirada_em: deCampoDataHora(v.retiradaEm, fuso),
+    odometro_inicial: v.odometroInicial,
+    obs_retirada: vazioParaNulo(v.obsRetirada),
+    ...(manterChamado ? {} : { chamado_id: chamadoId }),
+  }
+
+  const novo = !v.id
+  let vistoriaId: number
+  if (v.id) {
+    const { error, count } = await frt.from("vistorias").update(campos, { count: "exact" }).eq("id", v.id)
+    if (error) return { erro: mensagemErro(error) }
+    if (!count) return { erro: "Vistoria não encontrada." }
+    vistoriaId = v.id
+  } else {
+    const { data, error } = await frt
+      .from("vistorias")
+      .insert({ ...campos, tipo: "viagem", empresa_id: sessao.empresaId })
+      .select("id")
+      .single()
+    if (error) return { erro: mensagemErro(error) }
+    vistoriaId = data.id
+  }
+
+  const erroChk = await gravarChecklistFase(ctx, vistoriaId, "retirada", v.avaliacoes, v.novasFotos)
+  if (erroChk) {
+    if (novo) {
+      await frt.from("vistorias").delete().eq("id", vistoriaId)
+      if (v.novasFotos.length) await supabase.storage.from(BUCKET_FROTA).remove(v.novasFotos.map((f) => f.caminho))
+    }
+    return { erro: erroChk }
+  }
+  refresh()
+  return { ok: novo ? "Retirada registrada." : "Retirada atualizada.", dados: { id: vistoriaId } }
+}
+
+// --- Devolução ------------------------------------------------------
+
+const esquemaDevolucao = z
+  .object({
+    id: z.number().int().positive(),
+    devolvidoEm: z.string().min(1, "Informe a data da devolução."),
+    odometroFinal: z.number().int().min(0, "Odômetro inválido.").nullable(),
+    avaliacoes: z.array(esquemaAvaliacaoChk),
+    novasFotos: z.array(esquemaFotoChk).max(50),
+  })
+  .superRefine((v, ctx) => {
+    if (v.odometroFinal == null) ctx.addIssue({ code: "custom", message: "Informe o odômetro final." })
+    if (v.avaliacoes.some((a) => a.situacao === "alterado" && !a.observacao.trim())) {
+      ctx.addIssue({ code: "custom", message: "Descreva cada item marcado como Alterado." })
+    }
+  })
+
+export async function salvarDevolucao(
+  dados: z.input<typeof esquemaDevolucao>
+): Promise<ResultadoAcao<{ id: number }>> {
+  const ctx = await contextoInterno()
+  const { frt } = ctx
+  const fuso = await obterFuso()
+  const valido = esquemaDevolucao.safeParse(dados)
+  if (!valido.success) return { erro: primeiroErro(valido.error) }
+  const v = valido.data
+
+  const { error, count } = await frt
+    .from("vistorias")
+    .update({ devolvido_em: deCampoDataHora(v.devolvidoEm, fuso), odometro_final: v.odometroFinal }, { count: "exact" })
+    .eq("id", v.id)
+  if (error) return { erro: mensagemErro(error) }
+  if (!count) return { erro: "Vistoria não encontrada." }
+
+  const erroChk = await gravarChecklistFase(ctx, v.id, "devolucao", v.avaliacoes, v.novasFotos)
+  if (erroChk) return { erro: erroChk }
+  refresh()
+  return { ok: "Devolução registrada.", dados: { id: v.id } }
+}
+
+// --- Conferência ----------------------------------------------------
 
 const esquemaConferencia = z.object({
   id: z.number().int().positive(),
   gestorId: z.number().int().positive().nullable(),
-  devolvidoEm: z.string(),
-  analiseEm: z.string(),
-  odometroFinal: z.number().int().min(0, "Odômetro inválido.").nullable(),
+  analiseEm: z.string().min(1, "Informe a data da análise."),
   situacaoCondizente: z.boolean(),
   aptoProxima: z.boolean(),
   combustivelAdequado: z.boolean(),
-  obsEntrega: z.string(),
 })
 
 export async function salvarConferencia(
@@ -396,19 +586,17 @@ export async function salvarConferencia(
   const valido = esquemaConferencia.safeParse(dados)
   if (!valido.success) return { erro: primeiroErro(valido.error) }
   const v = valido.data
+  if (!v.gestorId) return { erro: "Escolha o gestor." }
 
   const { error, count } = await frt
     .from("vistorias")
     .update(
       {
         gestor_id: v.gestorId,
-        devolvido_em: deCampoDataHora(v.devolvidoEm, fuso),
         analise_em: deCampoDataHora(v.analiseEm, fuso),
-        odometro_final: v.odometroFinal,
         situacao_condizente: v.situacaoCondizente,
         apto_proxima: v.aptoProxima,
         combustivel_adequado: v.combustivelAdequado,
-        obs_entrega: v.obsEntrega.trim() || null,
       },
       { count: "exact" }
     )

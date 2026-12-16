@@ -45,7 +45,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
   const viagem = vistoria.tipo === "viagem"
   const placa = vistoria.veiculos?.placa ?? ""
   const voltarPara = placa ? `/app/frota/veiculos/${encodeURIComponent(placa)}` : "/app/frota/vistorias"
-  const alterados = vistoria.vistoria_avaliacoes.filter((a) => a.situacao === "alterado").length
+  const alterados = vistoria.vistoria_avaliacoes.filter((a) => a.situacao === "alterado" && a.fase === "retirada").length
   const rodados = kmRodados(vistoria.odometro_inicial, vistoria.odometro_final)
 
   return (
@@ -192,7 +192,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
           <CardContent>
             <ul className="grid gap-2.5 text-sm">
               {itens.map((item) => {
-                const a = vistoria.vistoria_avaliacoes.find((x) => x.item_codigo === item.codigo)
+                const a = vistoria.vistoria_avaliacoes.find((x) => x.item_codigo === item.codigo && x.fase === "retirada")
                 return (
                   <li key={item.codigo} className="grid gap-0.5">
                     <div className="flex items-center justify-between gap-2">

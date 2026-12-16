@@ -7,15 +7,17 @@ import { ArrowLeft } from "lucide-react"
 import { CabecalhoPagina } from "@/components/cabecalho-pagina"
 import { CarregandoTabela } from "@/components/tabela-estados"
 import { contextoInterno, obterFuso } from "@/lib/contexto"
+import { paraCampoDataHora } from "@/lib/frota"
 import {
-  assinarFotos,
   carregarItens,
   carregarUsuarios,
   carregarVeiculosProprios,
   carregarVistoria,
   lerId,
+  montarAvaliacoes,
   numeroChamado,
 } from "../../dados"
+import { FormRetirada } from "../../form-retirada"
 import { FormVistoria } from "../../formulario"
 import { valoresVistoria } from "../../valores"
 
@@ -33,7 +35,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
   const id = lerId((await params).id)
   if (!id) notFound()
 
-  const { sessao, supabase, adm, atd, frt } = await contextoInterno()
+  const { sessao, adm, atd, frt } = await contextoInterno()
   const [vistoria, itens, veiculos, usuarios, fuso] = await Promise.all([
     carregarVistoria(frt, id),
     carregarItens(frt),
@@ -42,14 +44,17 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
     obterFuso(),
   ])
   if (!vistoria) notFound()
-  const [chamado, fotos] = await Promise.all([numeroChamado(atd, vistoria.chamado_id), assinarFotos(supabase, vistoria.anexos)])
+  const chamado = await numeroChamado(atd, vistoria.chamado_id)
 
   const tipo = vistoria.tipo === "inicial" ? "inicial" : "viagem"
+  const placa = vistoria.veiculos?.placa ?? ""
   const voltarPara = `/app/frota/vistorias/${vistoria.id}`
-  // Mantém nas listas quem já está na ficha, mesmo que tenha sido inativado
   const naFicha = [vistoria.motorista_id, vistoria.gestor_id]
+  const opcoesUsuario = usuarios
+    .filter((u) => u.ativo || naFicha.includes(u.id))
+    .map((u) => ({ valor: String(u.id), rotulo: u.nome }))
 
-  return (
+  const cabecalho = (
     <>
       <Link
         href={voltarPara}
@@ -59,21 +64,49 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/vistorias/[i
         Vistoria
       </Link>
       <CabecalhoPagina
-        titulo={`Editar ${tipo === "inicial" ? "trâmite inicial" : "vistoria de viagem"} · ${vistoria.veiculos?.placa ?? ""}`}
+        titulo={`Editar ${tipo === "inicial" ? "trâmite inicial" : "retirada"} · ${placa}`}
       />
+    </>
+  )
+
+  if (tipo === "viagem") {
+    return (
+      <>
+        {cabecalho}
+        <FormRetirada
+          vistoriaId={vistoria.id}
+          empresaId={sessao.empresaId}
+          veiculoId={vistoria.veiculo_id}
+          veiculoRotulo={`${placa} · ${vistoria.veiculos?.modelo ?? ""}`}
+          usuarios={opcoesUsuario}
+          itens={itens}
+          voltarPara={voltarPara}
+          chamadoOculto={Boolean(vistoria.chamado_id && !chamado)}
+          valores={{
+            chamadoNumero: chamado?.numero ?? "",
+            retiradaEm: paraCampoDataHora(vistoria.retirada_em, fuso),
+            odometroInicial: vistoria.odometro_inicial?.toString() ?? "",
+            motoristaId: String(vistoria.motorista_id ?? ""),
+            obsRetirada: vistoria.obs_retirada ?? "",
+            avaliacoes: montarAvaliacoes(itens, vistoria, "retirada"),
+          }}
+        />
+      </>
+    )
+  }
+
+  return (
+    <>
+      {cabecalho}
       <FormVistoria
-        tipo={tipo}
+        tipo="inicial"
         vistoriaId={vistoria.id}
         empresaId={sessao.empresaId}
         veiculos={veiculos
           .filter((v) => v.ativo || v.id === vistoria.veiculo_id)
           .map((v) => ({ valor: String(v.id), rotulo: `${v.placa} · ${v.modelo}` }))}
-        usuarios={usuarios
-          .filter((u) => u.ativo || naFicha.includes(u.id))
-          .map((u) => ({ valor: String(u.id), rotulo: u.nome }))}
+        usuarios={opcoesUsuario}
         itens={itens}
-        fotos={fotos}
-        chamadoOculto={Boolean(vistoria.chamado_id && !chamado)}
         voltarPara={voltarPara}
         valores={valoresVistoria(itens, fuso, { vistoria, chamadoNumero: chamado?.numero ?? null })}
       />

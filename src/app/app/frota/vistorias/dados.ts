@@ -38,8 +38,8 @@ export async function carregarUsuarios(adm: Esquemas["adm"]): Promise<OpcaoUsuar
 
 const SELECT_VISTORIA =
   "*, veiculos(id, placa, modelo, marca, cor, proprio), " +
-  "vistoria_avaliacoes(item_codigo, situacao, observacao), " +
-  "anexos(id, caminho, nome_arquivo)"
+  "vistoria_avaliacoes(item_codigo, situacao, observacao, fase), " +
+  "anexos(id, caminho, nome_arquivo, item_codigo, fase)"
 
 export type VistoriaCompleta = {
   id: number
@@ -63,8 +63,25 @@ export type VistoriaCompleta = {
   obs_entrega: string | null
   criado_em: string
   veiculos: { id: number; placa: string; modelo: string; marca: string | null; cor: string | null; proprio: boolean } | null
-  vistoria_avaliacoes: { item_codigo: string; situacao: string; observacao: string | null }[]
-  anexos: { id: number; caminho: string; nome_arquivo: string }[]
+  vistoria_avaliacoes: { item_codigo: string; situacao: string; observacao: string | null; fase: string }[]
+  anexos: { id: number; caminho: string; nome_arquivo: string; item_codigo: string | null; fase: string | null }[]
+}
+
+/** Monta o checklist do formulário para uma fase; itens sem avaliação vêm "Regular". */
+export function montarAvaliacoes(
+  itens: ItemChecklist[],
+  vistoria: VistoriaCompleta | null,
+  fase: "retirada" | "devolucao"
+): Record<string, { situacao: "regular" | "alterado" | ""; observacao: string }> {
+  const mapa: Record<string, { situacao: "regular" | "alterado" | ""; observacao: string }> = {}
+  for (const item of itens) {
+    const a = vistoria?.vistoria_avaliacoes.find((x) => x.item_codigo === item.codigo && x.fase === fase)
+    mapa[item.codigo] = {
+      situacao: a?.situacao === "alterado" ? "alterado" : "regular",
+      observacao: a?.observacao ?? "",
+    }
+  }
+  return mapa
 }
 
 export async function carregarVistoria(frt: Esquemas["frt"], id: number): Promise<VistoriaCompleta | null> {

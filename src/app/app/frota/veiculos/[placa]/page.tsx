@@ -150,9 +150,14 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
         acoes={
           <>
             <FormVeiculo veiculo={veiculo} rotulo="Editar" empresaId={sessao.empresaId} />
-            {conferenciaPendente && (
+            {conferenciaPendente && veiculo.status === "em_uso" && (
               <Button asChild variant="outline">
-                <Link href={`/app/frota/vistorias/${conferenciaPendente}/editar`}>Fazer conferência</Link>
+                <Link href={`/app/frota/vistorias/${conferenciaPendente}/devolucao`}>Fazer devolução</Link>
+              </Button>
+            )}
+            {conferenciaPendente && veiculo.status === "aguardando_conferencia" && (
+              <Button asChild variant="outline">
+                <Link href={`/app/frota/vistorias/${conferenciaPendente}/conferencia`}>Fazer conferência</Link>
               </Button>
             )}
             {veiculo.proprio && veiculo.ativo && (

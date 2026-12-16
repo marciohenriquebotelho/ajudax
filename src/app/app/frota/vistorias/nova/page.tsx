@@ -9,7 +9,9 @@ import { EstadoVazio } from "@/components/estado-vazio"
 import { CarregandoTabela } from "@/components/tabela-estados"
 import { Button } from "@/components/ui/button"
 import { contextoInterno, obterFuso } from "@/lib/contexto"
-import { carregarItens, carregarUsuarios, carregarVeiculosProprios } from "../dados"
+import { paraCampoDataHora } from "@/lib/frota"
+import { carregarItens, carregarUsuarios, carregarVeiculosProprios, montarAvaliacoes } from "../dados"
+import { FormRetirada } from "../form-retirada"
 import { FormVistoria } from "../formulario"
 import { valoresVistoria } from "../valores"
 
@@ -30,14 +32,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
 
   const { sessao, adm, frt } = await contextoInterno()
   const fuso = await obterFuso()
-  const [itens, veiculos, usuarios] = await Promise.all([carregarItens(frt), carregarVeiculosProprios(frt), carregarUsuarios(adm)])
+  const [itens, veiculos, usuarios] = await Promise.all([
+    carregarItens(frt),
+    carregarVeiculosProprios(frt),
+    carregarUsuarios(adm),
+  ])
 
   const escolhido = placa ? veiculos.find((v) => v.placa === placa) : undefined
   if (placa && !escolhido) notFound()
+  if (tipo === "viagem" && !escolhido) notFound()
 
   if (tipo === "inicial") {
     if (!escolhido) notFound()
-    // Trâmite inicial é um só por veículo: se já existe, abre o registro
     const { data: existente } = await frt
       .from("vistorias")
       .select("id")
@@ -47,26 +53,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
     if (existente) redirect(`/app/frota/vistorias/${existente.id}`)
   }
 
-  // Odômetro inicial sugerido: o da última vistoria do veículo escolhido.
-  let odometroInicial: number | undefined
-  if (escolhido && tipo === "viagem") {
-    const { data: ultima } = await frt
-      .from("vistorias")
-      .select("odometro_final, odometro_inicial")
-      .eq("veiculo_id", escolhido.id)
-      .order("retirada_em", { ascending: false, nullsFirst: false })
-      .limit(1)
-      .maybeSingle()
-    odometroInicial = ultima?.odometro_final ?? ultima?.odometro_inicial ?? undefined
-  }
-
   const voltarPara = escolhido ? `/app/frota/veiculos/${encodeURIComponent(escolhido.placa)}` : "/app/frota/vistorias"
-  const opcoesVeiculo = veiculos
-    .filter((v) => v.ativo || v.id === escolhido?.id)
-    .map((v) => ({ valor: String(v.id), rotulo: `${v.placa} · ${v.modelo}` }))
   const opcoesUsuario = usuarios.filter((u) => u.ativo).map((u) => ({ valor: String(u.id), rotulo: u.nome }))
 
-  return (
+  const cabecalho = (titulo: string) => (
     <>
       <Link
         href={voltarPara}
@@ -75,7 +65,52 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
         <ArrowLeft className="size-4" />
         {escolhido ? escolhido.placa : "Vistorias"}
       </Link>
-      <CabecalhoPagina titulo={tipo === "inicial" ? `Trâmite inicial · ${escolhido?.placa}` : "Nova vistoria de viagem"} />
+      <CabecalhoPagina titulo={titulo} />
+    </>
+  )
+
+  // --- Retirada (viagem) ---
+  if (tipo === "viagem" && escolhido) {
+    const { data: ultima } = await frt
+      .from("vistorias")
+      .select("odometro_final, odometro_inicial")
+      .eq("veiculo_id", escolhido.id)
+      .order("retirada_em", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle()
+    const odometroInicial = ultima?.odometro_final ?? ultima?.odometro_inicial ?? undefined
+
+    return (
+      <>
+        {cabecalho(`Retirada · ${escolhido.placa}`)}
+        <FormRetirada
+          empresaId={sessao.empresaId}
+          veiculoId={escolhido.id}
+          veiculoRotulo={`${escolhido.placa} · ${escolhido.modelo}`}
+          usuarios={opcoesUsuario}
+          itens={itens}
+          voltarPara={voltarPara}
+          valores={{
+            chamadoNumero: "",
+            retiradaEm: paraCampoDataHora(new Date(), fuso),
+            odometroInicial: odometroInicial?.toString() ?? "",
+            motoristaId: String(sessao.usuarioId ?? ""),
+            obsRetirada: "",
+            avaliacoes: montarAvaliacoes(itens, null, "retirada"),
+          }}
+        />
+      </>
+    )
+  }
+
+  // --- Trâmite inicial ---
+  const opcoesVeiculo = veiculos
+    .filter((v) => v.ativo || v.id === escolhido?.id)
+    .map((v) => ({ valor: String(v.id), rotulo: `${v.placa} · ${v.modelo}` }))
+
+  return (
+    <>
+      {cabecalho(`Trâmite inicial · ${escolhido?.placa}`)}
       {!opcoesVeiculo.length ? (
         <EstadoVazio titulo="Nenhum veículo próprio ativo">
           <Button asChild variant="outline">
@@ -84,7 +119,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
         </EstadoVazio>
       ) : (
         <FormVistoria
-          tipo={tipo}
+          tipo="inicial"
           empresaId={sessao.empresaId}
           veiculos={opcoesVeiculo}
           usuarios={opcoesUsuario}
@@ -92,10 +127,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
           voltarPara={voltarPara}
           valores={valoresVistoria(itens, fuso, {
             veiculoId: escolhido?.id,
-            motoristaId: tipo === "viagem" ? sessao.usuarioId : undefined,
-            gestorId: tipo === "inicial" ? sessao.usuarioId : undefined,
-            odometroInicial,
-            analiseInicial: tipo === "inicial" ? new Date() : null,
+            gestorId: sessao.usuarioId,
+            analiseInicial: new Date(),
           })}
         />
       )}
