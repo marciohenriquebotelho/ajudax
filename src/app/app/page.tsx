@@ -11,13 +11,23 @@ import { ErroCarregar } from "@/components/tabela-estados"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { completarLinhas, ordenarPorPrioridade, rotulosSla, SELECT_LISTA, type LinhaChamado, type LinhaChamadoBruta } from "@/lib/chamados"
+import { completarLinhas, ordenarPorPrioridade, proximoVencimento, rotulosSla, SELECT_LISTA, type LinhaChamado, type LinhaChamadoBruta } from "@/lib/chamados"
 import { COLUNAS_PADRAO, ehColuna, filtrosParaBusca, type ColunaChamado } from "@/lib/colunas-chamados"
 import { contextoInterno, obterFuso } from "@/lib/contexto"
 import { carregarOpcoesFiltro, carregarSubsetores, consultarChamados, idsCorresponsavel, lerFiltros } from "@/lib/filtros-chamados"
 import { cn } from "@/lib/utils"
+import { AgendaTimeline, type EventoDia, type PrazoDia } from "./agenda-timeline"
 import { CardsEquipe, ListaCompacta, porVencimento } from "./cards-equipe"
 import { AcoesCard, EditorCard, type CardPainel } from "./painel-cards"
+
+/** Data (aaaa-mm-dd) e hora (HH:mm) de um instante, no fuso da empresa. */
+function partesFuso(iso: string, fuso: string) {
+  const d = new Date(iso)
+  return {
+    data: new Intl.DateTimeFormat("en-CA", { timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit" }).format(d),
+    hora: new Intl.DateTimeFormat("pt-BR", { timeZone: fuso, hour: "2-digit", minute: "2-digit", hour12: false }).format(d),
+  }
+}
 
 export const metadata: Metadata = { title: "Painel Operacional" }
 
@@ -148,6 +158,67 @@ async function Painel() {
     <TabelaChamados linhas={linhas} rotulosSla={rotulos} fuso={fuso} agora={agora} colunas={colunas} />
   )
 
+  // --- Agenda operacional: calendário de prazos de SLA + timeline do dia ---
+  const hoje = partesFuso(new Date().toISOString(), fuso).data
+  const desdeEventos = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString()
+  const [prazosR, eventosR, tiposEv] = await Promise.all([
+    atd
+      .from("chamados")
+      .select(SELECT_LISTA)
+      .not("comportamento", "in", FINAIS)
+      .or("vence_resolucao_em.not.is.null,vence_primeira_resposta_em.not.is.null")
+      .order("vence_resolucao_em")
+      .limit(LIMITE_EQUIPE),
+    atd
+      .from("chamado_eventos")
+      .select("id, chamado_id, tipo, autor_id, motivo, criado_em")
+      .gte("criado_em", desdeEventos)
+      .order("criado_em", { ascending: false })
+      .limit(400),
+    atd.from("tipos_evento").select("codigo, nome"),
+  ])
+  const linhasAgenda = await completar(prazosR.data)
+  const idsEvento = [...new Set((eventosR.data ?? []).map((e) => e.chamado_id))]
+  const [chamadosEvento, autoresInt] = await Promise.all([
+    atd.from("chamados").select("id, numero, assunto").in("id", idsEvento.length ? idsEvento : [-1]),
+    adm.from("usuarios_internos").select("user_id, nome"),
+  ])
+  const refChamado = new Map((chamadosEvento.data ?? []).map((c) => [c.id, c]))
+  const nomeAutor = new Map((autoresInt.data ?? []).map((a) => [a.user_id, a.nome]))
+  const nomeTipo = new Map((tiposEv.data ?? []).map((t) => [t.codigo, t.nome]))
+
+  const prazosAgenda: PrazoDia[] = []
+  for (const l of linhasAgenda) {
+    const dv = proximoVencimento(l)
+    if (!dv) continue
+    const { data, hora } = partesFuso(dv, fuso)
+    prazosAgenda.push({
+      id: l.id,
+      numero: l.numero,
+      assunto: l.assunto,
+      cliente: l.cliente,
+      responsavel: l.responsavel,
+      data,
+      hora,
+      vencido: l.situacao_sla === "vencido",
+      proximo: l.situacao_sla === "proximo",
+    })
+  }
+  const eventosAgenda: EventoDia[] = (eventosR.data ?? []).map((e) => {
+    const { data, hora } = partesFuso(e.criado_em, fuso)
+    const c = refChamado.get(e.chamado_id)
+    return {
+      id: e.id,
+      numero: c?.numero ?? null,
+      assunto: c?.assunto ?? null,
+      tipo: nomeTipo.get(e.tipo) ?? e.tipo,
+      autor: e.autor_id ? (nomeAutor.get(e.autor_id) ?? "Usuário") : "Sistema",
+      motivo: e.motivo,
+      data,
+      hora,
+    }
+  })
+
   return (
     <>
       {/* Resumo: cada número abre a lista de chamados já filtrada */}
@@ -196,6 +267,10 @@ async function Painel() {
             </div>
           </Painelzinho>
         </div>
+      </Secao>
+
+      <Secao titulo="Agenda operacional" ponto="bg-alerta" descricao="Prazos de SLA por dia e o histórico de cada data.">
+        <AgendaTimeline hoje={hoje} prazos={prazosAgenda} eventos={eventosAgenda} />
       </Secao>
 
       {equipe.length > 0 && (
