@@ -7,14 +7,22 @@ import type { ValoresVistoria } from "./formulario"
 export function valoresVistoria(
   itens: ItemChecklist[],
   fuso: string,
-  base: { vistoria?: VistoriaCompleta; chamadoNumero?: string | null; veiculoId?: number; motoristaId?: number; gestorId?: number }
+  base: {
+    vistoria?: VistoriaCompleta
+    chamadoNumero?: string | null
+    veiculoId?: number
+    motoristaId?: number
+    gestorId?: number
+    odometroInicial?: number
+  }
 ): ValoresVistoria {
   const v = base.vistoria
   const avaliacoes: ValoresVistoria["avaliacoes"] = {}
   for (const item of itens) {
     const a = v?.vistoria_avaliacoes.find((x) => x.item_codigo === item.codigo)
     avaliacoes[item.codigo] = {
-      situacao: a?.situacao === "regular" || a?.situacao === "alterado" ? a.situacao : "",
+      // Vistoria nova já começa com tudo em "Regular"; existente mantém o que foi salvo.
+      situacao: a?.situacao === "regular" || a?.situacao === "alterado" ? a.situacao : v ? "" : "regular",
       observacao: a?.observacao ?? "",
     }
   }
@@ -23,9 +31,11 @@ export function valoresVistoria(
     veiculoId: id(v?.veiculo_id ?? base.veiculoId),
     motoristaId: id(v ? v.motorista_id : base.motoristaId),
     ocupacao: v?.ocupacao ?? "",
-    retiradaEm: paraCampoDataHora(v?.retirada_em, fuso),
+    // Retirada nova já vem com a data/hora de agora (abertura da vistoria).
+    retiradaEm: paraCampoDataHora(v ? v.retirada_em : new Date(), fuso),
     municipio: v?.municipio_visitado ?? "",
-    odometroInicial: v?.odometro_inicial?.toString() ?? "",
+    // Odômetro inicial puxa o da última vistoria do veículo quando é nova.
+    odometroInicial: v?.odometro_inicial?.toString() ?? base.odometroInicial?.toString() ?? "",
     documentoRegular: boolParaSimNao(v?.documento_regular),
     chamadoNumero: base.chamadoNumero ?? "",
     obsRetirada: v?.obs_retirada ?? "",

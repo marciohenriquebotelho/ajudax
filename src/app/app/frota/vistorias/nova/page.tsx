@@ -47,6 +47,19 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
     if (existente) redirect(`/app/frota/vistorias/${existente.id}`)
   }
 
+  // Odômetro inicial sugerido: o da última vistoria do veículo escolhido.
+  let odometroInicial: number | undefined
+  if (escolhido && tipo === "viagem") {
+    const { data: ultima } = await frt
+      .from("vistorias")
+      .select("odometro_final, odometro_inicial")
+      .eq("veiculo_id", escolhido.id)
+      .order("retirada_em", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle()
+    odometroInicial = ultima?.odometro_final ?? ultima?.odometro_inicial ?? undefined
+  }
+
   const voltarPara = escolhido ? `/app/frota/veiculos/${encodeURIComponent(escolhido.placa)}` : "/app/frota/vistorias"
   const opcoesVeiculo = veiculos
     .filter((v) => v.ativo || v.id === escolhido?.id)
@@ -81,6 +94,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
             veiculoId: escolhido?.id,
             motoristaId: tipo === "viagem" ? sessao.usuarioId : undefined,
             gestorId: tipo === "inicial" ? sessao.usuarioId : undefined,
+            odometroInicial,
           })}
         />
       )}
