@@ -21,7 +21,6 @@ import {
   rotuloTipoVeiculo,
   varianteStatusVeiculo,
 } from "@/lib/frota"
-import { cn } from "@/lib/utils"
 import { FormVeiculo, type Veiculo } from "./dialogos"
 import { FormManutencao, FormMulta } from "./registros"
 
@@ -29,23 +28,8 @@ export type VeiculoGrade = Veiculo & {
   foto: string | null
   temInicial: boolean
   viagens: number
+  vistoriaAbertaId: number | null
 }
-
-const FILTROS_TIPO = [
-  { valor: "todos", rotulo: "Todos" },
-  { valor: "carro", rotulo: "Carros" },
-  { valor: "moto", rotulo: "Motos" },
-  { valor: "outro", rotulo: "Outros" },
-]
-
-const FILTROS_STATUS = [
-  { valor: "todos", rotulo: "Todos" },
-  { valor: "disponivel", rotulo: "Disponíveis" },
-  { valor: "em_uso", rotulo: "Em uso" },
-  { valor: "manutencao", rotulo: "Manutenção" },
-  { valor: "sinistro", rotulo: "Sinistros" },
-  { valor: "inativo", rotulo: "Inativos" },
-]
 
 export function GradeVeiculos({
   veiculos,
@@ -57,18 +41,14 @@ export function GradeVeiculos({
   empresaId: number
 }) {
   const [busca, setBusca] = useState("")
-  const [tipo, setTipo] = useState("todos")
-  const [status, setStatus] = useState("todos")
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
-    return veiculos.filter((v) => {
-      if (tipo !== "todos" && v.tipo !== tipo) return false
-      if (status !== "todos" && v.status !== status) return false
-      if (termo && !`${v.placa} ${v.modelo} ${v.marca ?? ""}`.toLowerCase().includes(termo)) return false
-      return true
-    })
-  }, [veiculos, busca, tipo, status])
+    if (!termo) return veiculos
+    return veiculos.filter((v) =>
+      `${v.placa} ${v.modelo} ${v.marca ?? ""}`.toLowerCase().includes(termo)
+    )
+  }, [veiculos, busca])
 
   return (
     <div className="grid gap-5">
@@ -91,11 +71,6 @@ export function GradeVeiculos({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <Filtro titulo="Tipo" opcoes={FILTROS_TIPO} valor={tipo} aoMudar={setTipo} />
-        <Filtro titulo="Status" opcoes={FILTROS_STATUS} valor={status} aoMudar={setStatus} />
-      </div>
-
       {filtrados.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtrados.map((v) => (
@@ -111,39 +86,22 @@ export function GradeVeiculos({
   )
 }
 
-function Filtro({
-  titulo,
-  opcoes,
-  valor,
-  aoMudar,
-}: {
-  titulo: string
-  opcoes: { valor: string; rotulo: string }[]
-  valor: string
-  aoMudar: (v: string) => void
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-sm text-muted-foreground">{titulo}:</span>
-      <div className="flex flex-wrap gap-1">
-        {opcoes.map((o) => (
-          <button
-            key={o.valor}
-            type="button"
-            onClick={() => aoMudar(o.valor)}
-            className={cn(
-              "rounded-md px-3 py-1 text-sm font-medium transition-colors",
-              valor === o.valor
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted"
-            )}
-          >
-            {o.rotulo}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
+/** Rótulo e destino do botão principal do card, conforme o status do veículo. */
+function acaoPrincipal(v: VeiculoGrade, detalhe: string): { rotulo: string; href: string } {
+  if (!v.proprio) return { rotulo: "Detalhes", href: detalhe }
+  const vistoria = v.vistoriaAbertaId ? `/app/frota/vistorias/${v.vistoriaAbertaId}` : detalhe
+  switch (v.status) {
+    case "disponivel":
+      return { rotulo: "Retirar veículo", href: `/app/frota/vistorias/nova?veiculo=${encodeURIComponent(v.placa)}` }
+    case "em_uso":
+      return { rotulo: "Devolver veículo", href: vistoria }
+    case "aguardando_conferencia":
+      return { rotulo: "Conferência", href: vistoria }
+    case "manutencao":
+      return { rotulo: "Detalhes da manutenção", href: detalhe }
+    default:
+      return { rotulo: "Detalhes", href: detalhe } // sinistro, inativo
+  }
 }
 
 function CardVeiculo({
@@ -159,6 +117,7 @@ function CardVeiculo({
   const [abrirManut, setAbrirManut] = useState(false)
   const [abrirMulta, setAbrirMulta] = useState(false)
   const detalhe = `/app/frota/veiculos/${encodeURIComponent(v.placa)}`
+  const acao = acaoPrincipal(v, detalhe)
   const subtitulo = [v.cor, rotuloTipoVeiculo(v.tipo) !== "—" ? rotuloTipoVeiculo(v.tipo) : null]
     .filter(Boolean)
     .join(" · ")
@@ -199,7 +158,7 @@ function CardVeiculo({
 
         <div className="mt-auto flex items-center gap-2">
           <Button asChild className="flex-1">
-            <Link href={detalhe}>Detalhes</Link>
+            <Link href={acao.href}>{acao.rotulo}</Link>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
