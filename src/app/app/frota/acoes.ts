@@ -189,14 +189,9 @@ export async function salvarVistoria(dados: DadosVistoria): Promise<ResultadoAca
     documento_regular: viagem ? simNaoBool(v.documentoRegular) : null,
     ...(manterChamado ? {} : { chamado_id: chamadoId }),
     obs_retirada: vazioParaNulo(v.obsRetirada),
-    gestor_id: v.gestorId,
-    analise_em: deCampoDataHora(v.analiseEm, fuso),
-    devolvido_em: viagem ? deCampoDataHora(v.devolvidoEm, fuso) : null,
-    situacao_condizente: viagem ? simNaoBool(v.situacaoCondizente) : null,
-    odometro_final: viagem ? v.odometroFinal : null,
-    apto_proxima: viagem ? simNaoBool(v.aptoProxima) : null,
-    combustivel_adequado: viagem ? simNaoBool(v.combustivelAdequado) : null,
-    obs_entrega: viagem ? vazioParaNulo(v.obsEntrega) : null,
+    // Conferência: o trâmite inicial se completa na hora; a viagem usa a tela de
+    // conferência separada, então aqui não tocamos nos campos de devolução dela.
+    ...(viagem ? {} : { gestor_id: v.gestorId, analise_em: deCampoDataHora(v.analiseEm, fuso) }),
   }
 
   // 1. A ficha
