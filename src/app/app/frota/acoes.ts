@@ -126,15 +126,10 @@ const esquemaVistoria = z
   .superRefine((v, ctx) => {
     const falta = (msg: string) => ctx.addIssue({ code: "custom", message: msg })
     if (v.tipo === "viagem") {
+      // Retirada: a conferência (gestor, devolução, odômetro final) é feita na tela separada.
       if (!v.motoristaId) falta("Escolha o motorista.")
       if (!v.retiradaEm) falta("Informe a data e hora da retirada.")
       if (v.odometroInicial == null) falta("Informe o odômetro inicial.")
-      if (!v.gestorId) falta("Escolha o gestor da conferência.")
-      if (!v.devolvidoEm) falta("Informe a data e hora da devolução.")
-      if (v.odometroFinal == null) falta("Informe o odômetro final.")
-      if (v.retiradaEm && v.devolvidoEm && v.devolvidoEm < v.retiradaEm) {
-        falta("A devolução não pode ser antes da retirada.")
-      }
     } else if (!v.gestorId) {
       falta("Escolha o responsável pelo trâmite inicial.")
     }
