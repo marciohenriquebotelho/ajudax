@@ -138,12 +138,12 @@ export function FormVistoria({
   const fotosVisiveis = fotos.filter((f) => !removidas.includes(f.id))
 
   return (
-    <form onSubmit={enviar} className="grid gap-5" noValidate>
+    <form onSubmit={enviar} className="grid gap-4" noValidate>
       <Card className="gap-3">
         <CardHeader>
           <CardTitle className="text-sm tracking-wide uppercase">{viagem ? "Saída" : "Registro"}</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <Controller
             control={form.control}
             name="veiculoId"
@@ -178,7 +178,7 @@ export function FormVistoria({
               <Campo rotulo="Odômetro (km)" inputMode="numeric" {...form.register("odometroInicial")} />
             </>
           )}
-          <div className="sm:col-span-2 lg:col-span-3">
+          <div className="sm:col-span-2 lg:col-span-3 xl:col-span-4">
             <CampoAreaTexto rotulo="Observações" rows={3} {...form.register("obsRetirada")} />
           </div>
         </CardContent>
@@ -226,7 +226,7 @@ export function FormVistoria({
           <CardHeader>
             <CardTitle className="text-sm tracking-wide uppercase">Conferência</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {selectUsuario("gestorId", "Gestor")}
             <Campo rotulo="Devolução" type="datetime-local" {...form.register("devolvidoEm")} />
             <Campo rotulo="Análise" type="datetime-local" {...form.register("analiseEm")} />
@@ -234,7 +234,7 @@ export function FormVistoria({
             {selectSimNao("situacaoCondizente", "Situação condizente")}
             {selectSimNao("aptoProxima", "Apto para próxima viagem")}
             {selectSimNao("combustivelAdequado", "Combustível adequado")}
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div className="sm:col-span-2 lg:col-span-3 xl:col-span-4">
               <CampoAreaTexto rotulo="Observações de entrega" rows={3} {...form.register("obsEntrega")} />
             </div>
           </CardContent>
