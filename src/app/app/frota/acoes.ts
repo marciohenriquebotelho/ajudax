@@ -376,3 +376,50 @@ export async function excluirMulta(id: number): Promise<ResultadoAcao> {
   refresh()
   return { ok: "Multa excluída." }
 }
+
+// ---------------------------------------------------------------------
+// Conferência (devolução) — tela separada
+// ---------------------------------------------------------------------
+
+const esquemaConferencia = z.object({
+  id: z.number().int().positive(),
+  gestorId: z.number().int().positive().nullable(),
+  devolvidoEm: z.string(),
+  analiseEm: z.string(),
+  odometroFinal: z.number().int().min(0, "Odômetro inválido.").nullable(),
+  situacaoCondizente: z.boolean(),
+  aptoProxima: z.boolean(),
+  combustivelAdequado: z.boolean(),
+  obsEntrega: z.string(),
+})
+
+export async function salvarConferencia(
+  dados: z.input<typeof esquemaConferencia>
+): Promise<ResultadoAcao> {
+  const { frt } = await contextoInterno()
+  const fuso = await obterFuso()
+  const valido = esquemaConferencia.safeParse(dados)
+  if (!valido.success) return { erro: primeiroErro(valido.error) }
+  const v = valido.data
+
+  const { error, count } = await frt
+    .from("vistorias")
+    .update(
+      {
+        gestor_id: v.gestorId,
+        devolvido_em: deCampoDataHora(v.devolvidoEm, fuso),
+        analise_em: deCampoDataHora(v.analiseEm, fuso),
+        odometro_final: v.odometroFinal,
+        situacao_condizente: v.situacaoCondizente,
+        apto_proxima: v.aptoProxima,
+        combustivel_adequado: v.combustivelAdequado,
+        obs_entrega: v.obsEntrega.trim() || null,
+      },
+      { count: "exact" }
+    )
+    .eq("id", v.id)
+  if (error) return { erro: mensagemErro(error) }
+  if (!count) return { erro: "Vistoria não encontrada." }
+  refresh()
+  return { ok: "Conferência registrada." }
+}

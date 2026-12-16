@@ -101,7 +101,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
   ])
   const nome = new Map((pessoas.data ?? []).map((p) => [p.id, p.nome]))
 
-  const [manutencoes, multas, internos] = await Promise.all([
+  const [manutencoes, multas, internos, aberta] = await Promise.all([
     frt
       .from("manutencoes")
       .select("id, tipo, descricao, data, km, valor, fornecedor, obs")
@@ -115,9 +115,19 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
       .order("data_infracao", { ascending: false, nullsFirst: false })
       .order("id", { ascending: false }),
     adm.from("usuarios_internos").select("id, nome").order("nome"),
+    // Vistoria em aberto (retirada sem conferência) → botão "Fazer conferência".
+    frt
+      .from("vistorias")
+      .select("id, retirada_em")
+      .eq("veiculo_id", veiculo.id)
+      .is("analise_em", null)
+      .not("retirada_em", "is", null)
+      .order("retirada_em", { ascending: false })
+      .limit(1),
   ])
   const listaManutencoes = manutencoes.data ?? []
   const listaMultas = multas.data ?? []
+  const conferenciaPendente = aberta.data?.[0]?.id ?? null
   const motoristas = (internos.data ?? []).map((p) => ({ valor: String(p.id), rotulo: p.nome }))
   const nomeInterno = new Map((internos.data ?? []).map((p) => [p.id, p.nome]))
 
@@ -140,6 +150,11 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
         acoes={
           <>
             <FormVeiculo veiculo={veiculo} rotulo="Editar" empresaId={sessao.empresaId} />
+            {conferenciaPendente && (
+              <Button asChild variant="outline">
+                <Link href={`/app/frota/vistorias/${conferenciaPendente}/conferencia`}>Fazer conferência</Link>
+              </Button>
+            )}
             {veiculo.proprio && veiculo.ativo && (
               <Button asChild>
                 <Link href={novaVistoria}>

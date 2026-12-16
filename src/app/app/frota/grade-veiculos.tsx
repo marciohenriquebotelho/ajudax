@@ -89,14 +89,14 @@ export function GradeVeiculos({
 /** Rótulo e destino do botão principal do card, conforme o status do veículo. */
 function acaoPrincipal(v: VeiculoGrade, detalhe: string): { rotulo: string; href: string } {
   if (!v.proprio) return { rotulo: "Detalhes", href: detalhe }
-  const vistoria = v.vistoriaAbertaId ? `/app/frota/vistorias/${v.vistoriaAbertaId}` : detalhe
+  const conferencia = v.vistoriaAbertaId ? `/app/frota/vistorias/${v.vistoriaAbertaId}/conferencia` : detalhe
   switch (v.status) {
     case "disponivel":
       return { rotulo: "Retirar veículo", href: `/app/frota/vistorias/nova?veiculo=${encodeURIComponent(v.placa)}` }
     case "em_uso":
-      return { rotulo: "Devolver veículo", href: vistoria }
+      return { rotulo: "Devolver veículo", href: conferencia }
     case "aguardando_conferencia":
-      return { rotulo: "Conferência", href: vistoria }
+      return { rotulo: "Conferência", href: conferencia }
     case "manutencao":
       return { rotulo: "Detalhes da manutenção", href: detalhe }
     default:
