@@ -152,7 +152,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
             <FormVeiculo veiculo={veiculo} rotulo="Editar" empresaId={sessao.empresaId} />
             {conferenciaPendente && (
               <Button asChild variant="outline">
-                <Link href={`/app/frota/vistorias/${conferenciaPendente}/conferencia`}>Fazer conferência</Link>
+                <Link href={`/app/frota/vistorias/${conferenciaPendente}/editar`}>Fazer conferência</Link>
               </Button>
             )}
             {veiculo.proprio && veiculo.ativo && (

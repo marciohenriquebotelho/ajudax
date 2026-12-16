@@ -95,6 +95,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
             motoristaId: tipo === "viagem" ? sessao.usuarioId : undefined,
             gestorId: tipo === "inicial" ? sessao.usuarioId : undefined,
             odometroInicial,
+            analiseInicial: tipo === "inicial" ? new Date() : null,
           })}
         />
       )}

@@ -9,7 +9,7 @@ import { Campo } from "@/components/campo"
 import { avisar, BotaoSalvar, CampoAreaTexto, CampoSelect, CampoSwitch } from "@/components/formulario"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { salvarConferencia } from "./acoes"
+import { salvarConferencia } from "../acoes"
 
 type Opcao = { valor: string; rotulo: string }
 

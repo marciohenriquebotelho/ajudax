@@ -233,6 +233,26 @@ export function FormVistoria({
         </CardContent>
       </Card>
 
+      {viagem && (
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle className="text-sm tracking-wide uppercase">Conferência</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {selectUsuario("gestorId", "Gestor")}
+            <Campo rotulo="Devolução" type="datetime-local" {...form.register("devolvidoEm")} />
+            <Campo rotulo="Análise" type="datetime-local" {...form.register("analiseEm")} />
+            <Campo rotulo="Odômetro final (km)" inputMode="numeric" {...form.register("odometroFinal")} />
+            {selectSimNao("situacaoCondizente", "Situação condizente")}
+            {selectSimNao("aptoProxima", "Apto para próxima viagem")}
+            {selectSimNao("combustivelAdequado", "Combustível adequado")}
+            <div className="sm:col-span-2 lg:col-span-3 xl:col-span-4">
+              <CampoAreaTexto rotulo="Observações de entrega" rows={3} {...form.register("obsEntrega")} />
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card className="gap-3">
         <CardHeader>
           <CardTitle className="text-sm tracking-wide uppercase">Fotos</CardTitle>

@@ -14,6 +14,7 @@ export function valoresVistoria(
     motoristaId?: number
     gestorId?: number
     odometroInicial?: number
+    analiseInicial?: Date | null
   }
 ): ValoresVistoria {
   const v = base.vistoria
@@ -40,7 +41,9 @@ export function valoresVistoria(
     chamadoNumero: base.chamadoNumero ?? "",
     obsRetirada: v?.obs_retirada ?? "",
     gestorId: id(v ? v.gestor_id : base.gestorId),
-    analiseEm: paraCampoDataHora(v ? v.analise_em : new Date(), fuso),
+    // Vistoria de viagem nova começa sem "Análise" (conferência é feita depois,
+    // na devolução). Só o trâmite inicial já nasce com a data preenchida.
+    analiseEm: paraCampoDataHora(v ? v.analise_em : (base.analiseInicial ?? null), fuso),
     devolvidoEm: paraCampoDataHora(v?.devolvido_em, fuso),
     situacaoCondizente: boolParaSimNao(v?.situacao_condizente),
     odometroFinal: v?.odometro_final?.toString() ?? "",
