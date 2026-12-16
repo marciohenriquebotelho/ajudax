@@ -69,6 +69,8 @@ const LIMITE_CARD = 50
 const LIMITE_EQUIPE = 500
 /** A tabela já vem com moldura própria; dentro de um card do painel, a borda fica só no card. */
 const SEM_MOLDURA = "[&>div]:rounded-none [&>div]:border-0"
+/** Fundos suaves dos tiles de indicadores (bento), na ordem Meus / Vencendo / Vencidos. */
+const CORES_TILE = ["bg-primary/10", "bg-alerta-suave", "bg-perigo-suave"]
 
 /** "4 horas", "1 dia" — antecedência do aviso de SLA (parâmetro da empresa). */
 function textoAntecedencia(valor: number, unidade: string) {
@@ -159,7 +161,8 @@ async function Painel() {
   )
 
   // --- Agenda operacional: calendário de prazos de SLA + timeline do dia ---
-  const hoje = partesFuso(new Date().toISOString(), fuso).data
+  const agoraPartes = partesFuso(new Date().toISOString(), fuso)
+  const hoje = agoraPartes.data
   const desdeEventos = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString()
   const [prazosR, eventosR, tiposEv] = await Promise.all([
     atd
@@ -212,6 +215,7 @@ async function Painel() {
       numero: c?.numero ?? null,
       assunto: c?.assunto ?? null,
       tipo: nomeTipo.get(e.tipo) ?? e.tipo,
+      tipoCodigo: e.tipo,
       autor: e.autor_id ? (nomeAutor.get(e.autor_id) ?? "Usuário") : "Sistema",
       motivo: e.motivo,
       data,
@@ -221,57 +225,59 @@ async function Painel() {
 
   return (
     <>
-      {/* Resumo: cada número abre a lista de chamados já filtrada */}
-      <div className="grid grid-cols-3 gap-3">
-        {indicadores.map(({ rotulo, valor, cor, href }) => (
-          <Link key={rotulo} href={href} className="rounded-xl focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none">
-            <Card className="gap-1 py-4 text-center transition-colors hover:border-primary/40">
-              <p className={cn("text-3xl font-extrabold tabular-nums", cor)}>{valor}</p>
-              <p className="px-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{rotulo}</p>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      {/* Bento: trabalho à esquerda, agenda operacional no trilho à direita */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:items-start">
+        <div className="space-y-4">
+          {/* Indicadores em tiles coloridos; cada número abre a lista já filtrada */}
+          <div className="grid grid-cols-3 gap-3">
+            {indicadores.map(({ rotulo, valor, cor, href }, i) => (
+              <Link key={rotulo} href={href} className="rounded-2xl focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none">
+                <Card className={cn("h-full justify-between gap-3 border-0 py-4 transition-transform hover:-translate-y-0.5", CORES_TILE[i])}>
+                  <p className="px-4 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{rotulo}</p>
+                  <p className={cn("px-4 text-4xl font-extrabold tabular-nums", cor)}>{valor}</p>
+                </Card>
+              </Link>
+            ))}
+          </div>
 
-      <Secao titulo="Meu trabalho" ponto="bg-primary">
-        {/* As duas colunas têm a mesma altura: a de prazos acompanha a tabela e rola por dentro */}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Painelzinho titulo="Meus chamados" total={linhasMeus.length} limite={LIMITE} href="/app/chamados?resp=eu">
-            {meusOrdenados.length ? (
-              <div className={SEM_MOLDURA}>{tabela(meusOrdenados)}</div>
-            ) : (
-              <EstadoVazio
-                icone={CheckCircle2}
-                titulo="Nenhum chamado com você"
-                descricao="Os chamados chegam pela distribuição automática."
-                className="m-4 py-8"
-              />
-            )}
-          </Painelzinho>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+            <Painelzinho titulo="Meus chamados" total={linhasMeus.length} limite={LIMITE} href="/app/chamados?resp=eu">
+              {meusOrdenados.length ? (
+                <div className={SEM_MOLDURA}>{tabela(meusOrdenados)}</div>
+              ) : (
+                <EstadoVazio
+                  icone={CheckCircle2}
+                  titulo="Nenhum chamado com você"
+                  descricao="Os chamados chegam pela distribuição automática."
+                  className="m-4 py-8"
+                />
+              )}
+            </Painelzinho>
 
-          <Painelzinho
-            titulo="Prazos em risco"
-            descricao={aviso ? `Vencidos e os que vencem em até ${aviso}, nos seus setores.` : "Vencidos e próximos do vencimento, nos seus setores."}
-            total={linhasPrazo.length}
-            limite={LIMITE}
-            href="/app/chamados?sla=vencido,proximo"
-          >
-            <div className="relative min-h-72 flex-1">
-              <ListaCompacta
-                chamados={prazoOrdenado}
-                mostrarResponsavel
-                vazio="Nenhum prazo em risco"
-                className="absolute inset-0"
-                {...contexto}
-              />
-            </div>
-          </Painelzinho>
+            <Painelzinho
+              titulo="Prazos em risco"
+              descricao={aviso ? `Vencidos e os que vencem em até ${aviso}, nos seus setores.` : "Vencidos e próximos do vencimento, nos seus setores."}
+              total={linhasPrazo.length}
+              limite={LIMITE}
+              href="/app/chamados?sla=vencido,proximo"
+            >
+              <div className="relative min-h-72 flex-1">
+                <ListaCompacta
+                  chamados={prazoOrdenado}
+                  mostrarResponsavel
+                  vazio="Nenhum prazo em risco"
+                  className="absolute inset-0"
+                  {...contexto}
+                />
+              </div>
+            </Painelzinho>
+          </div>
         </div>
-      </Secao>
 
-      <Secao titulo="Agenda operacional" ponto="bg-alerta" descricao="Prazos de SLA por dia e o histórico de cada data.">
-        <AgendaTimeline hoje={hoje} prazos={prazosAgenda} eventos={eventosAgenda} />
-      </Secao>
+        <div className="lg:sticky lg:top-4">
+          <AgendaTimeline hoje={hoje} agora={agoraPartes.hora} prazos={prazosAgenda} eventos={eventosAgenda} />
+        </div>
+      </div>
 
       {equipe.length > 0 && (
         <Secao
