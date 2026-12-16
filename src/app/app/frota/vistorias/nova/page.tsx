@@ -31,8 +31,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/app/frota/
   const placa = typeof params.veiculo === "string" ? params.veiculo.toUpperCase() : ""
 
   const { sessao, adm, frt } = await contextoInterno()
-  const fuso = await obterFuso()
-  const [itens, veiculos, usuarios] = await Promise.all([
+  const [fuso, itens, veiculos, usuarios] = await Promise.all([
+    obterFuso(),
     carregarItens(frt),
     carregarVeiculosProprios(frt),
     carregarUsuarios(adm),

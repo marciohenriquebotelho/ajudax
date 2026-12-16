@@ -56,28 +56,57 @@ export default function DetalheVeiculo({ params }: PageProps<"/app/frota/veiculo
 async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[placa]">["params"] }) {
   const placa = decodeURIComponent((await params).placa).toUpperCase()
   const { sessao, supabase, adm, frt } = await contextoInterno()
-  const fuso = await obterFuso()
 
-  const { data: veiculo, error } = await frt
-    .from("veiculos")
-    .select(
-      "id, placa, modelo, marca, ano, cor, renavam, proprio, ativo, tipo, chassi, km_atual, valor_custo, rastreador_url, observacoes, status, foto_caminho"
-    )
-    .eq("placa", placa)
-    .maybeSingle()
-  if (error) throw new Error(error.message)
+  // Fuso e veículo em paralelo (independentes).
+  const [fuso, veiculoR] = await Promise.all([
+    obterFuso(),
+    frt
+      .from("veiculos")
+      .select(
+        "id, placa, modelo, marca, ano, cor, renavam, proprio, ativo, tipo, chassi, km_atual, valor_custo, rastreador_url, observacoes, status, foto_caminho"
+      )
+      .eq("placa", placa)
+      .maybeSingle(),
+  ])
+  if (veiculoR.error) throw new Error(veiculoR.error.message)
+  const veiculo = veiculoR.data
   if (!veiculo) notFound()
 
-  const { data: vistorias } = await frt
-    .from("vistorias")
-    .select(
-      "id, tipo, retirada_em, devolvido_em, analise_em, criado_em, motorista_id, gestor_id, odometro_inicial, odometro_final, " +
-        "vistoria_avaliacoes(situacao, fase), anexos(id, caminho, nome_arquivo)"
-    )
-    .eq("veiculo_id", veiculo.id)
-    .order("retirada_em", { ascending: false, nullsFirst: false })
-    .order("id", { ascending: false })
-  const lista = (vistorias ?? []) as unknown as {
+  // Tudo que depende só do veículo, numa única rodada em paralelo.
+  const [vistoriasR, manutencoes, multas, internos, aberta] = await Promise.all([
+    frt
+      .from("vistorias")
+      .select(
+        "id, tipo, retirada_em, devolvido_em, analise_em, criado_em, motorista_id, gestor_id, odometro_inicial, odometro_final, " +
+          "vistoria_avaliacoes(situacao, fase), anexos(id, caminho, nome_arquivo)"
+      )
+      .eq("veiculo_id", veiculo.id)
+      .order("retirada_em", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: false }),
+    frt
+      .from("manutencoes")
+      .select("id, tipo, descricao, data, km, valor, fornecedor, obs")
+      .eq("veiculo_id", veiculo.id)
+      .order("data", { ascending: false })
+      .order("id", { ascending: false }),
+    frt
+      .from("multas")
+      .select("id, descricao, data_infracao, valor, pontos, situacao, vencimento, motorista_id, obs")
+      .eq("veiculo_id", veiculo.id)
+      .order("data_infracao", { ascending: false, nullsFirst: false })
+      .order("id", { ascending: false }),
+    adm.from("usuarios_internos").select("id, nome").order("nome"),
+    frt
+      .from("vistorias")
+      .select("id, retirada_em")
+      .eq("veiculo_id", veiculo.id)
+      .is("analise_em", null)
+      .not("retirada_em", "is", null)
+      .order("retirada_em", { ascending: false })
+      .limit(1),
+  ])
+
+  const lista = (vistoriasR.data ?? []) as unknown as {
     id: number
     tipo: string
     retirada_em: string | null
@@ -93,43 +122,14 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
   }[]
   const inicial = lista.find((v) => v.tipo === "inicial")
   const viagens = lista.filter((v) => v.tipo === "viagem")
+  const fotosIniciais = await assinarFotos(supabase, inicial?.anexos ?? [])
 
-  const idsPessoas = [...new Set(lista.flatMap((v) => [v.motorista_id, v.gestor_id]).filter((x): x is number => x != null))]
-  const [pessoas, fotosIniciais] = await Promise.all([
-    adm.from("usuarios_internos").select("id, nome").in("id", idsPessoas.concat(0)),
-    assinarFotos(supabase, inicial?.anexos ?? []),
-  ])
-  const nome = new Map((pessoas.data ?? []).map((p) => [p.id, p.nome]))
-
-  const [manutencoes, multas, internos, aberta] = await Promise.all([
-    frt
-      .from("manutencoes")
-      .select("id, tipo, descricao, data, km, valor, fornecedor, obs")
-      .eq("veiculo_id", veiculo.id)
-      .order("data", { ascending: false })
-      .order("id", { ascending: false }),
-    frt
-      .from("multas")
-      .select("id, descricao, data_infracao, valor, pontos, situacao, vencimento, motorista_id, obs")
-      .eq("veiculo_id", veiculo.id)
-      .order("data_infracao", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: false }),
-    adm.from("usuarios_internos").select("id, nome").order("nome"),
-    // Vistoria em aberto (retirada sem conferência) → botão "Fazer conferência".
-    frt
-      .from("vistorias")
-      .select("id, retirada_em")
-      .eq("veiculo_id", veiculo.id)
-      .is("analise_em", null)
-      .not("retirada_em", "is", null)
-      .order("retirada_em", { ascending: false })
-      .limit(1),
-  ])
+  // Um único conjunto de usuários serve para nomes e para o seletor de motorista.
+  const nome = new Map((internos.data ?? []).map((p) => [p.id, p.nome]))
   const listaManutencoes = manutencoes.data ?? []
   const listaMultas = multas.data ?? []
   const conferenciaPendente = aberta.data?.[0]?.id ?? null
   const motoristas = (internos.data ?? []).map((p) => ({ valor: String(p.id), rotulo: p.nome }))
-  const nomeInterno = new Map((internos.data ?? []).map((p) => [p.id, p.nome]))
 
   const alterados = (v: { vistoria_avaliacoes: { situacao: string; fase: string }[] }, fase: string) =>
     v.vistoria_avaliacoes.filter((a) => a.situacao === "alterado" && a.fase === fase).length
@@ -379,7 +379,7 @@ async function Conteudo({ params }: { params: PageProps<"/app/frota/veiculos/[pl
                     <TableCell className="whitespace-nowrap">{formatarData(f.data_infracao)}</TableCell>
                     <TableCell className="max-w-xs truncate">{f.descricao}</TableCell>
                     <TableCell className="text-muted-foreground">
-                      {f.motorista_id ? (nomeInterno.get(f.motorista_id) ?? "—") : "—"}
+                      {f.motorista_id ? (nome.get(f.motorista_id) ?? "—") : "—"}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">{formatarMoeda(f.valor)}</TableCell>
                     <TableCell>
