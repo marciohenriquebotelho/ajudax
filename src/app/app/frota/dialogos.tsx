@@ -52,8 +52,21 @@ export type Veiculo = {
   status: string
 }
 
-export function FormVeiculo({ veiculo, rotulo }: { veiculo?: Veiculo; rotulo?: string }) {
-  const [aberto, setAberto] = useState(false)
+export function FormVeiculo({
+  veiculo,
+  rotulo,
+  aberto: abertoExterno,
+  aoMudar,
+}: {
+  veiculo?: Veiculo
+  rotulo?: string
+  aberto?: boolean
+  aoMudar?: (v: boolean) => void
+}) {
+  const [abertoInterno, setAbertoInterno] = useState(false)
+  const controlado = aoMudar !== undefined
+  const aberto = controlado ? !!abertoExterno : abertoInterno
+  const setAberto = controlado ? aoMudar! : setAbertoInterno
   const [pendente, iniciar] = useTransition()
   const router = useRouter()
   const caminho = usePathname()
@@ -108,7 +121,7 @@ export function FormVeiculo({ veiculo, rotulo }: { veiculo?: Veiculo; rotulo?: s
       aoMudar={setAberto}
       titulo={veiculo ? "Editar veículo" : "Novo veículo"}
       gatilho={
-        veiculo ? (
+        controlado ? undefined : veiculo ? (
           <Button variant={rotulo ? "outline" : "ghost"} size="sm" aria-label={`Editar ${veiculo.placa}`}>
             <Pencil />
             {rotulo ?? "Editar"}

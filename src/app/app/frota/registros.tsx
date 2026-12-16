@@ -42,8 +42,21 @@ export type Manutencao = {
   obs: string | null
 }
 
-export function FormManutencao({ veiculoId, manutencao }: { veiculoId: number; manutencao?: Manutencao }) {
-  const [aberto, setAberto] = useState(false)
+export function FormManutencao({
+  veiculoId,
+  manutencao,
+  aberto: abertoExterno,
+  aoMudar,
+}: {
+  veiculoId: number
+  manutencao?: Manutencao
+  aberto?: boolean
+  aoMudar?: (v: boolean) => void
+}) {
+  const [abertoInterno, setAbertoInterno] = useState(false)
+  const controlado = aoMudar !== undefined
+  const aberto = controlado ? !!abertoExterno : abertoInterno
+  const setAberto = controlado ? aoMudar! : setAbertoInterno
   const [pendente, iniciar] = useTransition()
   const form = useForm<DadosManutencao>({
     resolver: zodResolver(esquemaManutencao),
@@ -80,7 +93,7 @@ export function FormManutencao({ veiculoId, manutencao }: { veiculoId: number; m
       aoMudar={setAberto}
       titulo={manutencao ? "Editar manutenção" : "Nova manutenção"}
       gatilho={
-        manutencao ? (
+        controlado ? undefined : manutencao ? (
           <Button variant="ghost" size="sm" aria-label="Editar manutenção" title="Editar">
             <Pencil />
           </Button>
@@ -159,12 +172,19 @@ export function FormMulta({
   veiculoId,
   motoristas,
   multa,
+  aberto: abertoExterno,
+  aoMudar,
 }: {
   veiculoId: number
   motoristas: Opcao[]
   multa?: Multa
+  aberto?: boolean
+  aoMudar?: (v: boolean) => void
 }) {
-  const [aberto, setAberto] = useState(false)
+  const [abertoInterno, setAbertoInterno] = useState(false)
+  const controlado = aoMudar !== undefined
+  const aberto = controlado ? !!abertoExterno : abertoInterno
+  const setAberto = controlado ? aoMudar! : setAbertoInterno
   const [pendente, iniciar] = useTransition()
   const form = useForm<DadosMulta>({
     resolver: zodResolver(esquemaMulta),
@@ -203,7 +223,7 @@ export function FormMulta({
       aoMudar={setAberto}
       titulo={multa ? "Editar multa" : "Nova multa"}
       gatilho={
-        multa ? (
+        controlado ? undefined : multa ? (
           <Button variant="ghost" size="sm" aria-label="Editar multa" title="Editar">
             <Pencil />
           </Button>
