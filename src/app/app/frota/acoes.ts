@@ -117,6 +117,7 @@ const esquemaVistoria = z
           nome: z.string().min(1).max(255),
           tamanho: z.number().int().positive().max(LIMITE_ANEXO_BYTES, "Foto acima de 10 MB."),
           tipo: z.string(),
+          item: z.string().nullable().optional(),
         })
       )
       .max(30, "Envie no máximo 30 fotos por vez."),
@@ -257,6 +258,7 @@ export async function salvarVistoria(dados: DadosVistoria): Promise<ResultadoAca
         nome_arquivo: f.nome,
         tamanho_bytes: f.tamanho,
         tipo_mime: f.tipo || null,
+        item_codigo: f.item ?? null,
         enviado_por: claims?.claims?.sub ?? null,
       }))
     )

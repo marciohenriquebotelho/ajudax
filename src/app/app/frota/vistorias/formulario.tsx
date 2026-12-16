@@ -7,7 +7,7 @@ import { Controller, useForm } from "react-hook-form"
 import { X } from "lucide-react"
 import { toast } from "sonner"
 
-import { SeletorAnexos, useAnexos } from "@/components/chamados/anexos-upload"
+import { SeletorAnexos, useAnexos, type AnexoEnviado } from "@/components/chamados/anexos-upload"
 import { Campo } from "@/components/campo"
 import { avisar, BotaoSalvar, CampoAreaTexto, CampoSelect } from "@/components/formulario"
 import { Button } from "@/components/ui/button"
@@ -73,6 +73,11 @@ export function FormVistoria({
   const [pendente, iniciar] = React.useTransition()
   const [removidas, setRemovidas] = React.useState<number[]>([])
   const anexos = useAnexos(empresaId, BUCKET_FROTA)
+  // Fotos enviadas por item do checklist (quando "Alterado").
+  const fotosItemRef = React.useRef<Map<string, AnexoEnviado[]>>(new Map())
+  const registrarFotosItem = React.useCallback((codigo: string, lista: AnexoEnviado[]) => {
+    fotosItemRef.current.set(codigo, lista)
+  }, [])
   const form = useForm<ValoresVistoria>({ defaultValues: valores })
   const viagem = tipo === "viagem"
   const avaliacoes = form.watch("avaliacoes")
@@ -83,6 +88,10 @@ export function FormVistoria({
       toast.error(`Avalie todos os itens do checklist (faltam ${pendentes.length}).`)
       return
     }
+    // Fotos dos itens marcados como "Alterado", amarradas ao item.
+    const fotosItens = itens
+      .filter((i) => v.avaliacoes[i.codigo]?.situacao === "alterado")
+      .flatMap((i) => (fotosItemRef.current.get(i.codigo) ?? []).map((a) => ({ ...a, item: i.codigo })))
     iniciar(async () => {
       const r = await salvarVistoria({
         id: vistoriaId,
@@ -110,7 +119,7 @@ export function FormVistoria({
           situacao: v.avaliacoes[i.codigo].situacao as SituacaoItem,
           observacao: v.avaliacoes[i.codigo].observacao.trim(),
         })),
-        novasFotos: anexos.anexos,
+        novasFotos: [...anexos.anexos, ...fotosItens],
         removerFotos: removidas,
       })
       if (!avisar(r) || !r.dados) return
@@ -208,11 +217,14 @@ export function FormVistoria({
                     </div>
                   </div>
                   {atual.situacao === "alterado" && (
-                    <Input
-                      aria-label={`O que está alterado em ${item.nome}`}
-                      placeholder="O que está alterado"
-                      {...form.register(`avaliacoes.${item.codigo}.observacao`)}
-                    />
+                    <div className="grid gap-2">
+                      <Input
+                        aria-label={`O que está alterado em ${item.nome}`}
+                        placeholder="O que está alterado"
+                        {...form.register(`avaliacoes.${item.codigo}.observacao`)}
+                      />
+                      <FotoItemAlterado codigo={item.codigo} empresaId={empresaId} registrar={registrarFotosItem} />
+                    </div>
                   )}
                 </li>
               )
@@ -284,6 +296,25 @@ export function FormVistoria({
       </div>
     </form>
   )
+}
+
+/** Upload de foto amarrado a um item do checklist marcado como "Alterado". */
+function FotoItemAlterado({
+  codigo,
+  empresaId,
+  registrar,
+}: {
+  codigo: string
+  empresaId: number
+  registrar: (codigo: string, lista: AnexoEnviado[]) => void
+}) {
+  const ctrl = useAnexos(empresaId, BUCKET_FROTA)
+  const chave = ctrl.anexos.map((a) => a.caminho).join("|")
+  React.useEffect(() => {
+    registrar(codigo, ctrl.anexos)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave])
+  return <SeletorAnexos controle={ctrl} rotulo="Foto do item alterado" aceitar="image/*" />
 }
 
 function BotaoSituacao({
